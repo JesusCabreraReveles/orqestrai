@@ -1,0 +1,50 @@
+name: Bug report / Reporte de error
+description: Something does not work as expected / Algo no funciona como debería
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems must be reported privately, see SECURITY.md. / Los problemas de seguridad se reportan en privado (ver SECURITY.md).
+        Do not paste tokens, API keys or private repository paths. / No pegues tokens, API keys ni rutas privadas.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / Qué pasó
+      description: Include what you expected instead. / Incluye qué esperabas que pasara.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Pasos para reproducirlo
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit / Versión o commit
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Plataforma
+      options: [macOS (Apple Silicon), macOS (Intel), Linux x86_64, Linux ARM64 / Raspberry Pi, Other / Otra]
+    validations:
+      required: true
+  - type: dropdown
+    id: agent_cli
+    attributes:
+      label: Agent CLI / CLI de agentes
+      options: [Claude Code, Antigravity, None / Ninguno, Other / Otro]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs / Logs relevantes
+      description: Output of the hub (remove secrets). / Salida del hub (sin secretos).
+      render: shell

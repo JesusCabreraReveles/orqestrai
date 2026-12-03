@@ -1,0 +1,438 @@
+@import "tailwindcss";
+
+@layer base {
+  /* 1. Theme Deep Dark (Default Deep Charcoal Dark) */
+  :root,
+  .theme-deep {
+    /* Paleta de gráficos (categórica, validada para superficies oscuras) */
+    --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888;
+    --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
+    --bg-app: #080d1a;
+    --bg-sidebar: #060a14;
+    --bg-card: #0d1527;
+    --bg-card-hover: #131f38;
+    --bg-subtle: #141f38;
+    --border-subtle: #1a2744;
+    --border-bright: #26385e;
+    
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    
+    --accent-cyan: #38bdf8;
+    --accent-cyan-bg: rgba(56, 189, 248, 0.12);
+    --card-id-color: #38bdf8;
+    
+    --btn-primary-bg: #38bdf8;
+    --btn-primary-text: #050b14;
+    --btn-primary-hover: #7dd3fc;
+    --btn-primary-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+    
+    --col-backlog: #94a3b8;
+    --col-ready: #60a5fa;
+    --col-in-progress: #38bdf8;
+    --col-review: #c084fc;
+    --col-qa: #fbbf24;
+    --col-done: #34d399;
+    
+    --accent-green: #10b981;
+    --accent-purple: #8b5cf6;
+    --accent-amber: #f59e0b;
+    --accent-rose: #f43f5e;
+    
+    --column-bg: rgba(13, 21, 39, 0.5);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+
+    --badge-working-bg: #082f49;
+    --badge-working-text: #f0f9ff;
+    --badge-working-border: rgba(56, 189, 248, 0.45);
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 2. Theme Midnight (Pure Black OLED) */
+  .theme-midnight {
+    /* Paleta de gráficos (categórica, validada para superficies oscuras) */
+    --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888;
+    --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
+    --bg-app: #000000;
+    --bg-sidebar: #050505;
+    --bg-card: #0d0d0d;
+    --bg-card-hover: #171717;
+    --bg-subtle: #1c1c1c;
+    --border-subtle: #242424;
+    --border-bright: #383838;
+    
+    --text-primary: #ffffff;
+    --text-secondary: #a3a3a3;
+    --text-muted: #737373;
+    
+    --accent-cyan: #38bdf8;
+    --accent-cyan-bg: rgba(56, 189, 248, 0.12);
+    --card-id-color: #38bdf8;
+    
+    --btn-primary-bg: #38bdf8;
+    --btn-primary-text: #000000;
+    --btn-primary-hover: #7dd3fc;
+    --btn-primary-shadow: 0 2px 8px rgba(56, 189, 248, 0.3);
+    
+    --col-backlog: #a3a3a3;
+    --col-ready: #60a5fa;
+    --col-in-progress: #38bdf8;
+    --col-review: #c084fc;
+    --col-qa: #fbbf24;
+    --col-done: #4ade80;
+    
+    --accent-green: #22c55e;
+    --accent-purple: #a855f7;
+    --accent-amber: #eab308;
+    --accent-rose: #f43f5e;
+
+    --column-bg: rgba(13, 13, 13, 0.65);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+    --badge-working-bg: #082f49;
+    --badge-working-text: #f0f9ff;
+    --badge-working-border: rgba(56, 189, 248, 0.45);
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 3. Theme Slate (Nordic Steel Blue / Semi-Dark) */
+  .theme-slate {
+    /* Paleta de gráficos (categórica, validada para superficies oscuras) */
+    --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888;
+    --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
+    --bg-app: #181c27;
+    --bg-sidebar: #131620;
+    --bg-card: #202636;
+    --bg-card-hover: #283044;
+    --bg-subtle: #2b3348;
+    --border-subtle: #313a52;
+    --border-bright: #435070;
+    
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    
+    --accent-cyan: #38bdf8;
+    --accent-cyan-bg: rgba(56, 189, 248, 0.14);
+    --card-id-color: #38bdf8;
+    
+    --btn-primary-bg: #38bdf8;
+    --btn-primary-text: #0f172a;
+    --btn-primary-hover: #7dd3fc;
+    --btn-primary-shadow: 0 2px 8px rgba(56, 189, 248, 0.2);
+    
+    --col-backlog: #94a3b8;
+    --col-ready: #60a5fa;
+    --col-in-progress: #38bdf8;
+    --col-review: #a78bfa;
+    --col-qa: #fbbf24;
+    --col-done: #34d399;
+    
+    --accent-green: #10b981;
+    --accent-purple: #a78bfa;
+    --accent-amber: #fbbf24;
+    --accent-rose: #fb7185;
+
+    --column-bg: rgba(32, 38, 54, 0.55);
+    --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+
+    --badge-working-bg: #0c4a6e;
+    --badge-working-text: #f0f9ff;
+    --badge-working-border: rgba(56, 189, 248, 0.5);
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 4. Theme Sand (Warm Solarized / Eye-Comfort / Balanced Natural Tones) */
+  .theme-sand {
+    /* Paleta de gráficos (categórica, validada para superficies claras) */
+    --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894;
+    --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+    --bg-app: #ede6d8;
+    --bg-sidebar: #e3dbc9;
+    --bg-card: #faf7f0;
+    --bg-card-hover: #ffffff;
+    --bg-subtle: #e5ddd0;
+    --border-subtle: #d6ccba;
+    --border-bright: #baa992;
+    
+    --text-primary: #1e2520;
+    --text-secondary: #48524a;
+    --text-muted: #727c74;
+    
+    /* Warm, calm, sophisticated tones - zero glaring neon */
+    --accent-cyan: #0284c7;
+    --accent-cyan-bg: rgba(2, 132, 199, 0.10);
+    --card-id-color: #0369a1;
+    
+    --btn-primary-bg: #1e293b;
+    --btn-primary-text: #ffffff;
+    --btn-primary-hover: #334155;
+    --btn-primary-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    
+    --col-backlog: #57606a;
+    --col-ready: #1d4ed8;
+    --col-in-progress: #0284c7;
+    --col-review: #6d28d9;
+    --col-qa: #92400e;
+    --col-done: #047857;
+    
+    --accent-green: #047857;
+    --accent-purple: #6d28d9;
+    --accent-amber: #92400e;
+    --accent-rose: #9f1239;
+
+    --column-bg: rgba(228, 220, 206, 0.65);
+    --card-shadow: 0 1px 3px rgba(35, 25, 15, 0.07);
+
+    --badge-working-bg: #0c4a6e;
+    --badge-working-text: #ffffff;
+    --badge-working-border: #0369a1;
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 5. Theme Clean Studio (High-Contrast Refined Light) */
+  .theme-light {
+    /* Paleta de gráficos (categórica, validada para superficies claras) */
+    --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894;
+    --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+    --bg-app: #f1f5f9;
+    --bg-sidebar: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --bg-subtle: #e2e8f0;
+    --border-subtle: #cbd5e1;
+    --border-bright: #94a3b8;
+    
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    
+    /* Crisp professional tones */
+    --accent-cyan: #0284c7;
+    --accent-cyan-bg: rgba(2, 132, 199, 0.10);
+    --card-id-color: #0369a1;
+    
+    --btn-primary-bg: #0f172a;
+    --btn-primary-text: #ffffff;
+    --btn-primary-hover: #1e293b;
+    --btn-primary-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    
+    --col-backlog: #64748b;
+    --col-ready: #1d4ed8;
+    --col-in-progress: #0284c7;
+    --col-review: #7c3aed;
+    --col-qa: #b45309;
+    --col-done: #059669;
+    
+    --accent-green: #059669;
+    --accent-purple: #7c3aed;
+    --accent-amber: #b45309;
+    --accent-rose: #be123c;
+
+    --column-bg: rgba(241, 245, 249, 0.85);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+    --badge-working-bg: #0c4a6e;
+    --badge-working-text: #ffffff;
+    --badge-working-border: #0284c7;
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 6. Theme DevOps Studio (Inspired by Azure DevOps / Clean Enterprise - Image 0) */
+  .theme-devops {
+    /* Paleta de gráficos (categórica, validada para superficies claras) */
+    --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894;
+    --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+    --bg-app: #f4f6f9;
+    --bg-sidebar: #ebedf2;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --bg-subtle: #e9ecf2;
+    --border-subtle: #d8dee8;
+    --border-bright: #b8c4d4;
+    
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    
+    --accent-cyan: #0078d4;
+    --accent-cyan-bg: rgba(0, 120, 212, 0.12);
+    --card-id-color: #0078d4;
+    
+    --btn-primary-bg: #0078d4;
+    --btn-primary-text: #ffffff;
+    --btn-primary-hover: #106ebe;
+    --btn-primary-shadow: 0 1px 3px rgba(0, 120, 212, 0.25);
+    
+    --col-backlog: #64748b;
+    --col-ready: #d97706;
+    --col-in-progress: #2563eb;
+    --col-review: #7c3aed;
+    --col-qa: #d946ef;
+    --col-done: #16a34a;
+    
+    --accent-green: #16a34a;
+    --accent-purple: #7c3aed;
+    --accent-amber: #d97706;
+    --accent-rose: #dc2626;
+
+    --column-bg: rgba(235, 239, 245, 0.7);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+    --badge-working-bg: #004c87;
+    --badge-working-text: #ffffff;
+    --badge-working-border: #0078d4;
+    --badge-working-dot: #60a5fa;
+  }
+
+  /* 7. Theme Scrum Master (Inspired by Jira / Agile Board - Image 1) */
+  .theme-scrum {
+    /* Paleta de gráficos (categórica, validada para superficies claras) */
+    --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894;
+    --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+    --bg-app: #edf1f5;
+    --bg-sidebar: #e2e8f0;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --bg-subtle: #e2e8f0;
+    --border-subtle: #cbd5e1;
+    --border-bright: #94a3b8;
+    
+    --text-primary: #0f2942;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    
+    --accent-cyan: #0284c7;
+    --accent-cyan-bg: rgba(2, 132, 199, 0.12);
+    --card-id-color: #0284c7;
+    
+    --btn-primary-bg: #0f2942;
+    --btn-primary-text: #ffffff;
+    --btn-primary-hover: #1e3a5f;
+    --btn-primary-shadow: 0 1px 3px rgba(15, 41, 66, 0.2);
+    
+    --col-backlog: #0f2942;
+    --col-ready: #1e3a5f;
+    --col-in-progress: #e86a38;
+    --col-review: #4f46e5;
+    --col-qa: #0f2942;
+    --col-done: #15803d;
+    
+    --accent-green: #15803d;
+    --accent-purple: #4f46e5;
+    --accent-amber: #e86a38;
+    --accent-rose: #be123c;
+
+    --column-bg: rgba(241, 245, 249, 0.9);
+    --card-shadow: 0 2px 4px rgba(15, 41, 66, 0.06);
+
+    --badge-working-bg: #0f2942;
+    --badge-working-text: #ffffff;
+    --badge-working-border: #1e3a5f;
+    --badge-working-dot: #38bdf8;
+  }
+
+  /* 8. Theme Agile Canvas / Miro Whiteboard (Inspired by Dot-Grid Miro - Image 2) */
+  .theme-canvas {
+    /* Paleta de gráficos (categórica, validada para superficies claras) */
+    --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894;
+    --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
+    --bg-app: #f8fafc;
+    --bg-sidebar: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --bg-subtle: #f1f5f9;
+    --border-subtle: #e2e8f0;
+    --border-bright: #cbd5e1;
+    
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    
+    --accent-cyan: #6366f1;
+    --accent-cyan-bg: rgba(99, 102, 241, 0.12);
+    --card-id-color: #6366f1;
+    
+    --btn-primary-bg: #6366f1;
+    --btn-primary-text: #ffffff;
+    --btn-primary-hover: #4f46e5;
+    --btn-primary-shadow: 0 2px 6px rgba(99, 102, 241, 0.25);
+    
+    --col-backlog: #64748b;
+    --col-ready: #38bdf8;
+    --col-in-progress: #f97316;
+    --col-review: #a855f7;
+    --col-qa: #eab308;
+    --col-done: #10b981;
+    
+    --accent-green: #10b981;
+    --accent-purple: #a855f7;
+    --accent-amber: #f97316;
+    --accent-rose: #f43f5e;
+
+    --column-bg: rgba(255, 255, 255, 0.7);
+    --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+
+    --badge-working-bg: #3730a3;
+    --badge-working-text: #ffffff;
+    --badge-working-border: #4f46e5;
+    --badge-working-dot: #818cf8;
+  }
+
+  .theme-canvas main {
+    background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+  }
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-bright);
+}
+
+/* Common UI helpers */
+.btn-primary {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  box-shadow: var(--btn-primary-shadow);
+  transition: all 0.15s ease-in-out;
+}
+.btn-primary:hover {
+  background-color: var(--btn-primary-hover);
+}
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.15s ease-in-out;
+}
+.btn-secondary:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-bright);
+}

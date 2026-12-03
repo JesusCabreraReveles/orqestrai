@@ -1,0 +1,14 @@
+/target
+orqestrai.db*
+frontend/node_modules/
+frontend/dist/
+!frontend/dist/index.html
+.env
+scratch/
+*.swp
+.DS_Store
+hub.log
+artifacts/evaluations/
+
+# Archivos privados del mantenedor (no se publican)
+local/
