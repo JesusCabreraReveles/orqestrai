@@ -882,6 +882,8 @@
       <RightSidebar
         {agents}
         {decisions}
+        {stories}
+        sprintName={sprint.name}
         isOpen={isRightSidebarOpen}
         {activeAgentName}
         onToggle={toggleRightSidebar}

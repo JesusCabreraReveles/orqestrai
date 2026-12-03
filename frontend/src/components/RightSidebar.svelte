@@ -1,6 +1,6 @@
 <script lang="ts">
   import { requires } from '../auth.svelte';
-  import type { Agent, Decision } from '../types';
+  import type { Agent, Decision, Story } from '../types';
   import {
     Bot,
     CheckCircle2,
@@ -16,6 +16,9 @@
   interface Props {
     agents?: Agent[];
     decisions?: Decision[];
+    /** Historias del sprint activo (para mostrar las que esperan revisión del PO) */
+    stories?: Story[];
+    sprintName?: string;
     isOpen?: boolean;
     activeAgentName?: string | null;
     onToggle?: () => void;
@@ -24,6 +27,8 @@
   }
 
   let {
+    stories = [],
+    sprintName = '',
     agents = [],
     decisions = [],
     isOpen = true,
@@ -32,6 +37,9 @@
     onReviewClick,
     onAddAgentClick
   }: Props = $props();
+
+  const inReview = $derived(stories.filter((st) => st.status === 'review'));
+  const doneCount = $derived(stories.filter((st) => st.status === 'done').length);
 
   function isAgentActive(agent: Agent): boolean {
     if (activeAgentName) {
@@ -175,33 +183,34 @@
         <button onclick={onReviewClick} class="text-[10px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer">Ver todo</button>
       </div>
 
-      <!-- PO Review Entry -->
+      <!-- Historias que esperan la revisión del PO -->
       <div class="p-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] mb-2">
         <div class="flex items-center justify-between text-[10px] mb-1">
           <span class="font-bold text-emerald-500 flex items-center gap-1">
             <CheckCircle2 size={11} /> PO Review
           </span>
-          <span class="text-[var(--text-muted)] font-medium">Sprint 1</span>
+          <span class="text-[var(--text-muted)] font-medium truncate max-w-[60%]">{sprintName.split(':')[0]}</span>
         </div>
         <p class="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          Desarrollo activo en OrqestrAI. Layout optimizado con barras colapsables y temas contrastados.
+          {#if inReview.length === 0}
+            Nada pendiente de tu revisión en este sprint.
+          {:else}
+            {inReview.length} {inReview.length === 1 ? 'historia espera' : 'historias esperan'} tu validación · {doneCount} {doneCount === 1 ? 'hecha' : 'hechas'}
+          {/if}
         </p>
       </div>
 
-      <!-- Quick backlogs -->
-      <div class="space-y-1 text-[11px]">
-        <div class="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-0.5">
-          Historias Clave
+      {#if inReview.length > 0}
+        <div class="space-y-1 text-[11px]">
+          <div class="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-0.5">En revisión</div>
+          {#each inReview.slice(0, 4) as st (st.id)}
+            <button onclick={onReviewClick} class="w-full flex items-center justify-between gap-2 py-1 px-1.5 rounded hover:bg-[var(--bg-subtle)] text-left">
+              <span class="text-[var(--text-secondary)] truncate">{st.title}</span>
+              <span class="shrink-0 font-semibold text-[10px] text-[var(--text-secondary)] bg-[var(--bg-card)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">{st.story_points ?? 0} SP</span>
+            </button>
+          {/each}
         </div>
-        <div class="flex items-center justify-between py-1 px-1.5 rounded hover:bg-[var(--bg-subtle)]">
-          <span class="text-[var(--text-secondary)] truncate">OAI-01 Drag & Drop nativo</span>
-          <span class="font-semibold text-[10px] text-[var(--text-secondary)] bg-[var(--bg-card)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">5 SP</span>
-        </div>
-        <div class="flex items-center justify-between py-1 px-1.5 rounded hover:bg-[var(--bg-subtle)]">
-          <span class="text-[var(--text-secondary)] truncate">OAI-05 Agent Runner MCP</span>
-          <span class="font-semibold text-[10px] text-[var(--text-secondary)] bg-[var(--bg-card)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">8 SP</span>
-        </div>
-      </div>
+      {/if}
     </div>
 
     <!-- 3. Memory & Experience (ADRs & Insights) -->

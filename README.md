@@ -41,6 +41,28 @@ OrqestrAI takes the opposite approach:
   Antigravity, others) can read and update the board.
 - **Single binary**: Axum + SQLite (WAL) + Svelte 5 UI embedded with `rust-embed`. Several themes, light and dark.
 
+## Screenshots
+
+Captured from a demo installation with fictional data (`scripts/seed_demo.py`).
+
+**Sprint Board**: live board with tasks, agent assignment, token use and cost per story.
+![Sprint Board](docs/screenshots/01-sprint-board.jpg)
+
+**Sprint Planning**: the Tech Lead agent breaks each story into tasks; acceptance criteria and dependencies in one place.
+![Sprint Planning](docs/screenshots/02-sprint-planning.jpg)
+
+**Refinement Studio**: the Product Owner and the agents discuss a story and draft it with acceptance criteria.
+![Refinement Studio](docs/screenshots/03-refinement-studio.jpg)
+
+**Sprint Review**: the PO validates product capabilities, not code, with how-to-test steps for each one.
+![Sprint Review](docs/screenshots/04-sprint-review.jpg)
+
+**Engineering metrics**: cumulative flow, cycle time, burndown, quality funnel and per-agent activity, computed from recorded data.
+![Engineering metrics](docs/screenshots/05-engineering-metrics.jpg)
+
+**Project invariants**: rules agents must never break. The Architect proposes, the PO activates; QA rejects violations.
+![Project invariants](docs/screenshots/06-invariants.jpg)
+
 ## Requirements
 
 - Rust 1.85 or newer (edition 2024)

@@ -45,6 +45,28 @@ deciden demasiado por su cuenta. OrqestrAI hace lo contrario:
 - **Binario único**: Axum + SQLite (WAL) + interfaz Svelte 5 incrustada con `rust-embed`. Varios temas, claros y
   oscuros.
 
+## Capturas
+
+Tomadas de una instalación de demostración con datos ficticios (`scripts/seed_demo.py`).
+
+**Sprint Board**: tablero en vivo con tareas, agente asignado, tokens y coste por historia.
+![Sprint Board](docs/screenshots/01-sprint-board.jpg)
+
+**Sprint Planning**: el agente Tech Lead desglosa cada historia en tareas; criterios de aceptación y dependencias en un solo sitio.
+![Sprint Planning](docs/screenshots/02-sprint-planning.jpg)
+
+**Refinement Studio**: el Product Owner y los agentes discuten una historia y la redactan con sus criterios de aceptación.
+![Refinement Studio](docs/screenshots/03-refinement-studio.jpg)
+
+**Sprint Review**: el PO valida capacidades del producto, no código, con pasos para probar cada una.
+![Sprint Review](docs/screenshots/04-sprint-review.jpg)
+
+**Métricas de ingeniería**: flujo acumulado, cycle time, burndown, funnel de calidad y actividad por agente, calculados con datos reales.
+![Métricas de ingeniería](docs/screenshots/05-engineering-metrics.jpg)
+
+**Invariantes del proyecto**: reglas que los agentes nunca deben romper. El Architect propone, el PO activa y QA rechaza las violaciones.
+![Invariantes del proyecto](docs/screenshots/06-invariants.jpg)
+
 ## Requisitos
 
 - Rust 1.85 o superior (edition 2024)
