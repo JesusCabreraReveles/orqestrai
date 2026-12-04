@@ -5,7 +5,7 @@ All notable changes to OrqestrAI are documented here. The format follows
 
 Each release is licensed under FSL-1.1-ALv2 and becomes available under Apache-2.0 two years after its release date.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-04
 
 First public release.
 
