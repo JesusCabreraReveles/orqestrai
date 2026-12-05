@@ -20,6 +20,16 @@ pub struct AgentExecutionOutput {
 
 pub struct AgentSpawner;
 
+/// Argumentos de sesión para Claude Code.
+pub fn session_args(plan: &crate::runner::sessions::SessionPlan) -> Vec<String> {
+    use crate::runner::sessions::SessionPlan;
+    match plan {
+        SessionPlan::New(id) => vec!["--session-id".into(), id.clone()],
+        SessionPlan::Resume(id) => vec!["--resume".into(), id.clone()],
+        SessionPlan::None => vec![],
+    }
+}
+
 /// Límites de un turno de agente.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TurnBudget {
@@ -45,6 +55,19 @@ impl TurnBudget {
 }
 
 impl AgentSpawner {
+    fn is_claude_agent(agent: &Agent) -> bool {
+        agent.provider == "anthropic"
+            || agent.provider == "claude"
+            || agent.name.to_lowercase().contains("claude")
+            || agent.model_name.to_lowercase().contains("claude")
+    }
+
+    /// ¿Este agente se ejecutará con Claude Code? Solo entonces hay sesiones reanudables.
+    pub fn runs_on_claude_cli(agent: &Agent) -> bool {
+        Self::is_claude_agent(agent)
+            && crate::agent_cli::claude_bin().map(|b| Path::new(&b).exists()).unwrap_or(false)
+    }
+
     /// Executes a concrete engineering shell command in the target workspace (e.g. cargo test, git status)
     pub async fn execute_workspace_command(
         command_str: &str,
@@ -97,6 +120,7 @@ impl AgentSpawner {
         timeout_minutes: Option<i64>,
         imported_context: &str,
         extra_rules: &str,
+        session: &crate::runner::sessions::SessionPlan,
     ) -> Result<AgentExecutionOutput, String> {
         info!(
             "🤖 [Agent Spawner] Despachando turno para '{}' (rol: {}, modelo: {}) en '{}' | Carpeta: {:?}",
@@ -119,7 +143,11 @@ impl AgentSpawner {
             if extra_rules.is_empty() { String::new() } else { format!("\n\n{}", extra_rules) }
         );
 
-        Self::run_agent_prompt_with_budget(agent, &prompt, working_dir, task_title, timeout_minutes).await
+        let prompt = match session {
+            crate::runner::sessions::SessionPlan::Resume(_) => crate::runner::sessions::resume_prompt(task_title),
+            _ => prompt,
+        };
+        Self::run_agent_prompt_session(agent, &prompt, working_dir, task_title, timeout_minutes, session).await
     }
 
     /// Ejecuta un prompt libre con el CLI del agente (claude, con fallback a agy). Lo usa también QA.
@@ -142,11 +170,21 @@ impl AgentSpawner {
         label: &str,
         timeout_minutes: Option<i64>,
     ) -> Result<AgentExecutionOutput, String> {
+        Self::run_agent_prompt_session(agent, prompt, working_dir, label, timeout_minutes, &crate::runner::sessions::SessionPlan::None).await
+    }
+
+    /// Como `run_agent_prompt_with_budget`, con sesión del CLI: `New` fija `--session-id` y `Resume` usa
+    /// `--resume`. Solo Claude Code admite sesiones; el resto de CLIs ignora el plan.
+    pub async fn run_agent_prompt_session(
+        agent: &Agent,
+        prompt: &str,
+        working_dir: Option<&str>,
+        label: &str,
+        timeout_minutes: Option<i64>,
+        session: &crate::runner::sessions::SessionPlan,
+    ) -> Result<AgentExecutionOutput, String> {
         let budget = TurnBudget::from_minutes(timeout_minutes);
-        let is_claude = agent.provider == "anthropic"
-            || agent.provider == "claude"
-            || agent.name.to_lowercase().contains("claude")
-            || agent.model_name.to_lowercase().contains("claude");
+        let is_claude = Self::is_claude_agent(agent);
 
         let claude_bin_path = crate::agent_cli::claude_bin().unwrap_or_default();
         let agy_bin_path = crate::agent_cli::agy_bin().unwrap_or_default();
@@ -161,6 +199,7 @@ impl AgentSpawner {
                 working_dir,
                 &agent.name,
                 &budget,
+                &session_args(session),
             ).await;
 
             if let Ok(ref out) = res {
@@ -172,6 +211,7 @@ impl AgentSpawner {
                         working_dir,
                         &agent.name,
                         &budget,
+                        &[],
                     ).await;
                 }
             }
@@ -183,6 +223,7 @@ impl AgentSpawner {
                 working_dir,
                 &agent.name,
                 &budget,
+                &[],
             ).await
         } else {
             // Fallback for tests or environments without CLI binaries
@@ -201,6 +242,7 @@ impl AgentSpawner {
         working_dir: Option<&str>,
         agent_name: &str,
         budget: &TurnBudget,
+        extra_args: &[String],
     ) -> Result<AgentExecutionOutput, String> {
         let (base_timeout_secs, max_grace_secs, max_silence_secs) = (budget.base_secs, budget.grace_secs, budget.silence_secs);
         let start = Instant::now();
@@ -208,6 +250,7 @@ impl AgentSpawner {
         cmd.arg("-p")
            .arg(prompt)
            .arg("--dangerously-skip-permissions")
+           .args(extra_args)
            .env("BASH_MAX_TIMEOUT_MS", budget.bash_max_ms.to_string())
            .env("CI", "true")
            .env("TERM", "dumb")

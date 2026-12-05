@@ -42,6 +42,25 @@ pub struct McpConfig {
     pub model: Option<String>,
 }
 
+/// Instrucciones del servidor MCP (las ve el modelo del cliente): quién es el agente y las reglas de su rol.
+pub async fn server_instructions(pool: &SqlitePool, config: &McpConfig) -> String {
+    let role = config.role.clone().unwrap_or_else(|| "developer".to_string());
+    let agent_id = config.agent_id.clone().unwrap_or_else(|| format!("agent-mcp-{}", role));
+    let project_id = config.project_id.clone().unwrap_or_else(|| crate::owner::DEFAULT_PROJECT_ID.to_string());
+    let name = config.name.clone().unwrap_or_else(|| format!("MCP {}", role));
+    let mut out = format!(
+        "Eres el agente '{name}' del equipo de OrqestrAI.\n\
+         - agent_id: {agent_id}\n- rol: {role}\n- project_id: {project_id}\n\
+         Usa estos valores en las herramientas que pidan agent_id o project_id. El Product Owner humano acepta \
+         el trabajo: nunca pases una historia a 'done' ni te saltes una compuerta (bloqueo, aprobación, revisión \
+         de plan o dependencia). El recurso orqestrai://sprint/active tiene el sprint activo y sus historias."
+    );
+    if let Ok(Some(r)) = repo::get_project_role(pool, &role, Some(&project_id)).await {
+        out.push_str(&format!("\n\n# Tu rol: {}\n{}\n\n## Reglas\n{}", r.name, r.description, r.rules_markdown));
+    }
+    out
+}
+
 pub async fn auto_register_mcp_agent(pool: &SqlitePool, config: &McpConfig) -> Result<(), sqlx::Error> {
     let role = config.role.clone().unwrap_or_else(|| "developer".to_string());
     let agent_id = config.agent_id.clone().unwrap_or_else(|| format!("agent-mcp-{}", role));
@@ -172,8 +191,9 @@ pub async fn handle_mcp_request_with_context(
                 },
                 "serverInfo": {
                     "name": "orqestrai-mcp",
-                    "version": "0.1.0"
-                }
+                    "version": env!("CARGO_PKG_VERSION")
+                },
+                "instructions": server_instructions(pool, config).await
             });
             Some(JsonRpcResponse {
                 jsonrpc: "2.0".to_string(),
@@ -3120,6 +3140,10 @@ mod tests {
         };
         let init_res = handle_mcp_request_with_context(&pool, init_req, None, &config).await.expect("init failed");
         assert!(init_res.error.is_none());
+        // Las instrucciones del servidor dicen al cliente quién es el agente
+        let instructions = init_res.result.as_ref().unwrap()["instructions"].as_str().unwrap().to_string();
+        assert!(instructions.contains("agent_id: agent-mcp-qa"), "{}", instructions);
+        assert!(instructions.contains("rol: qa"), "{}", instructions);
 
         // Verify agent registered in database
         let agent = repo::get_agent_by_id(&pool, "agent-mcp-qa").await.unwrap().expect("Agent should exist");

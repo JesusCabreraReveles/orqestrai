@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { inbox } from '../inbox.svelte';
   import {
+    Inbox,
     LayoutDashboard,
     FolderKanban,
     ListTodo,
@@ -64,6 +66,12 @@
   }
 
   const navGroups: NavGroup[] = [
+    {
+      title: 'Para ti',
+      items: [
+        { id: 'inbox', name: 'Esperando por ti', icon: Inbox },
+      ],
+    },
     {
       title: 'Ciclo Scrum',
       items: [
@@ -175,9 +183,17 @@
                 ? 'bg-[var(--accent-cyan-bg)] text-[var(--card-id-color)] font-bold shadow-xs border border-[var(--border-subtle)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] border border-transparent'}"
             >
-              <Icon size={15} class={isActive ? 'text-[var(--card-id-color)]' : 'text-[var(--text-muted)]'} />
+              <span class="relative flex">
+                <Icon size={15} class={isActive ? 'text-[var(--card-id-color)]' : 'text-[var(--text-muted)]'} />
+                {#if item.id === 'inbox' && isCollapsed && inbox.items.length > 0}
+                  <span class="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[var(--accent-rose)] text-white text-[8px] font-bold flex items-center justify-center">{inbox.items.length}</span>
+                {/if}
+              </span>
               {#if !isCollapsed}
-                <span class="truncate">{item.name}</span>
+                <span class="truncate flex-1">{item.name}</span>
+                {#if item.id === 'inbox' && inbox.items.length > 0}
+                  <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent-rose)] text-white text-[10px] font-bold flex items-center justify-center">{inbox.items.length}</span>
+                {/if}
               {/if}
             </button>
           {/each}

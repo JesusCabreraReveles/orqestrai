@@ -6,6 +6,7 @@ use crate::runner::circuit_breaker::CircuitBreaker;
 use crate::runner::planner;
 use crate::runner::git_flow;
 use crate::runner::verify;
+use crate::runner::sessions;
 use crate::runner::scrum_guard::{ScrumGovernanceVerdict, ScrumMasterGuard};
 use sqlx::SqlitePool;
 use std::sync::Arc;
@@ -671,7 +672,27 @@ impl RunnerDispatcher {
             // Execute technical step with AgentSpawner (Claude Code or AGY based on provider)
             let imported_context = repo::build_agent_imported_context(&self.pool, &dev.id).await;
             let rt = repo_runtime(&self.pool, &story.project_id, &ws.repo_name).await;
-            let execution_res = AgentSpawner::dispatch_agent_turn(
+            // Sesión del CLI: si el turno anterior de esta tarea quedó a medias por un reinicio, se reanuda
+            let session = if AgentSpawner::runs_on_claude_cli(&dev) {
+                sessions::plan_for_task(&self.pool, &story.id, &active_task.id, &dev.id, &ws.worktree_path).await
+            } else {
+                sessions::SessionPlan::None
+            };
+            if let sessions::SessionPlan::Resume(ref sid) = session {
+                self.emit_log(
+                    Some(&story.id), Some(&active_task.id), Some(&dev.id), Some("dispatcher"),
+                    "agent_session_resumed", "in_progress",
+                    &format!("{} retoma la tarea '{}' donde quedó al reiniciarse el orquestador (sesión {}).", dev.name, active_task.title, sid),
+                    0, 0.0,
+                ).await;
+            }
+            sessions::start(&self.pool, &session, &story.id, &active_task.id, &dev.id, &ws.worktree_path).await;
+            let dev_rules = format!(
+                "{}{}",
+                crate::containment::governance::active_prompt_block(&self.pool, &story.project_id, false).await,
+                developer_git_rules(&ws, story.tags.as_deref().unwrap_or(""), &rt)
+            );
+            let mut execution_res = AgentSpawner::dispatch_agent_turn(
                 &dev,
                 &story.title,
                 story.description.as_deref().unwrap_or(""),
@@ -680,13 +701,41 @@ impl RunnerDispatcher {
                 working_dir.as_deref(),
                 rt.agent_timeout_minutes,
                 &imported_context,
-                &format!(
-                    "{}{}",
-                    crate::containment::governance::active_prompt_block(&self.pool, &story.project_id, false).await,
-                    developer_git_rules(&ws, story.tags.as_deref().unwrap_or(""), &rt)
-                ),
+                &dev_rules,
+                &session,
             )
             .await;
+            // El CLI ya no tiene la sesión (borrada o de otra máquina): se repite el turno desde cero
+            if let sessions::SessionPlan::Resume(ref sid) = session {
+                if matches!(execution_res, Ok(ref out) if out.exit_code != 0 && sessions::resume_not_found(&out.stdout, &out.stderr)) {
+                    sessions::abandon(&self.pool, sid).await;
+                    let fresh = sessions::SessionPlan::New(uuid::Uuid::new_v4().to_string());
+                    sessions::start(&self.pool, &fresh, &story.id, &active_task.id, &dev.id, &ws.worktree_path).await;
+                    execution_res = AgentSpawner::dispatch_agent_turn(
+                        &dev,
+                        &story.title,
+                        story.description.as_deref().unwrap_or(""),
+                        story.acceptance_criteria.as_deref().unwrap_or(""),
+                        &active_task.title,
+                        working_dir.as_deref(),
+                        rt.agent_timeout_minutes,
+                        &imported_context,
+                        &dev_rules,
+                        &fresh,
+                    )
+                    .await;
+                    if let Some(id) = fresh.id() {
+                        let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
+                        sessions::finish(&self.pool, id, code).await;
+                    }
+                } else {
+                    let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
+                    sessions::finish(&self.pool, sid, code).await;
+                }
+            } else if let Some(id) = session.id() {
+                let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
+                sessions::finish(&self.pool, id, code).await;
+            }
 
             // Clear active execution state from daemon_state and broadcast SSE
             let _ = repo::set_daemon_active_task(&self.pool, None, None, None, None).await;

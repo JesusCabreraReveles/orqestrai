@@ -4,6 +4,7 @@ pub mod dispatcher;
 pub mod git_flow;
 pub mod planner;
 pub mod scrum_guard;
+pub mod sessions;
 pub mod supervisor;
 pub mod verify;
 

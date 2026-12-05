@@ -152,6 +152,10 @@ Add OrqestrAI as an MCP server in your client. Example for a stdio client:
 
 The **Conectar MCP** dialog (Agents view) generates this configuration with the right paths for your install.
 
+For Claude Code, `orqestrai skill install` adds a skill to `~/.claude/skills/orqestrai` that teaches the agent the
+OrqestrAI workflow for its role (states, gates, which tools to use and what it must never do). On connect, the MCP
+server also tells the client its agent id, role, project and role rules.
+
 ## Documentation
 
 - [User manual](docs/manual-de-usuario.md) (Spanish)

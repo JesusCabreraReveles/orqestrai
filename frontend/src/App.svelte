@@ -31,6 +31,8 @@
   import HelpView from './components/views/HelpView.svelte';
   import ScrumJourneyBar from './components/ScrumJourneyBar.svelte';
   import { loadRework, scheduleReworkRefresh } from './rework.svelte';
+  import { loadInbox, listenInbox } from './inbox.svelte';
+  import InboxView from './components/views/InboxView.svelte';
 
   const SAVED_THEME_KEY = 'orqestrai_theme';
   function readSavedTheme(): string {
@@ -169,6 +171,7 @@
 
   async function loadProjectData(projectId: string) {
     loadRework(projectId);
+    loadInbox(projectId);
     try {
       // 1. Load active sprint
       const sprintRes = await fetch(`/api/projects/${projectId}/sprints/active`);
@@ -700,6 +703,7 @@
     setTheme(saved);
     loadProjects();
     setupRealtimeEvents();
+    listenInbox();
   });
 </script>
 
@@ -816,6 +820,13 @@
             {tasksByStory}
             onTasksUpdated={refreshProjectTasks}
             onNavigate={(view) => (activeView = view)}
+          />
+        {:else if activeView === 'inbox'}
+          <InboxView
+            projectId={currentProject.id}
+            {stories}
+            onNavigate={(view) => (activeView = view)}
+            onStoryClick={(s) => (selectedStory = s)}
           />
         {:else if activeView === 'projects'}
           <ProjectsView

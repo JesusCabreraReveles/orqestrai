@@ -22,7 +22,8 @@ Bienvenido a **OrqestrAI: Self-Hosted Multi-Agent Engineering Hub**. Este docume
 14. [Entregables de la Sprint Review](#14-entregables-de-la-sprint-review)
 15. [Métricas de Ingeniería](#15-métricas-de-ingeniería)
 16. [Enrutado de Historias en Proyectos Multi-Repo](#16-enrutado-de-historias-en-proyectos-multi-repo)
-17. [Preguntas Frecuentes (FAQ)](#17-preguntas-frecuentes-faq)
+17. [Esperando por ti: la bandeja del PO](#17-esperando-por-ti-la-bandeja-del-po)
+18. [Preguntas Frecuentes (FAQ)](#18-preguntas-frecuentes-faq)
 
 ---
 
@@ -210,6 +211,13 @@ Para que un agente implemente una historia de usuario:
 - Al terminar, la historia pasa a **QA** para la auditoría ciega; si QA aprueba, el orquestador integra la rama en la del sprint (un commit squash por historia) y la historia pasa a **Review**.
 - Los agentes tienen prohibido hacer push, merge o cambiar de rama; la apertura de PRs es decisión humana.
 
+### Reanudar un turno interrumpido
+Cada turno de un agente con Claude Code se lanza con su propio id de sesión, que queda guardado. Si OrqestrAI se detiene a mitad de un turno (reinicio, caída o apagado del equipo), al arrancar de nuevo esa sesión queda como interrumpida y el siguiente turno de la misma tarea la **retoma con `claude --resume`**: el agente conserva lo que ya había leído y hecho, y no empieza de cero. En el registro del runner aparece como `agent_session_resumed`.
+
+- Se reanuda como mucho 2 veces por tarea y solo si la interrupción ocurrió en las últimas 48 horas; después, el turno empieza de cero.
+- Si Claude Code ya no tiene esa sesión (por ejemplo, se borró `~/.claude`), el turno se repite desde cero automáticamente.
+- Los turnos que terminan con error o por tiempo agotado no se reanudan: se repiten desde cero como siempre. Antigravity (`agy`) no admite sesiones.
+
 ### Modo autónomo
 Con la autonomía activada (panel del daemon), el runner toma las historias listas del sprint activo en orden de dependencias, respetando las compuertas (dependencias, tag `requiere-aprobacion`) y el circuit breaker. Las historias asignadas a humanos (`user-*`) nunca se despachan.
 
@@ -316,6 +324,11 @@ Un **invariante** es una regla que los agentes nunca deben romper, como «nunca 
 - Empieza por los críticos: producción, credenciales, historia de git, aislamiento entre clientes.
 - Usa el **ámbito** para limitarlo a un repo o ruta (`*` aplica a todo).
 - Recuerda que es gobernanza, no un sandbox: un agente con permisos totales podría ignorar una regla. Lo que de verdad no debe pasar (por ejemplo, acceso a producción) también tiene que ser imposible en el entorno donde corren los agentes, sin rutas de red ni credenciales.
+
+### Skill de Claude Code
+`orqestrai skill install` instala en `~/.claude/skills/orqestrai` una skill que explica a Claude Code cómo trabajar con OrqestrAI por MCP según su rol: estados y compuertas, el flujo del Developer (`stories_next` → subtareas → `stories_submit_review`), qué hacen Architect, Tech Lead, QA y Scrum Master, y lo que un agente nunca debe hacer. Con `--project-dir <carpeta>` se instala solo para ese proyecto, y `orqestrai skill print` la muestra.
+
+Además, al conectarse, el servidor MCP le indica al cliente su `agent_id`, su rol, su proyecto y las reglas de su rol, así el agente no tiene que adivinarlos.
 
 ### Herramientas MCP por rol
 
@@ -427,7 +440,27 @@ PROJECT_ID=<proyecto> [SPRINT_ID=<sprint>] cargo test --release sprint_routing_d
 
 ---
 
-## 17. Preguntas Frecuentes (FAQ)
+## 17. Esperando por ti: la bandeja del PO
+
+La primera entrada de la barra lateral, **Esperando por ti**, reúne todo lo que hoy necesita una decisión del Product Owner en el proyecto actual. El contador rojo dice cuántas cosas esperan y se actualiza solo.
+
+| Grupo | Qué espera | Dónde se resuelve |
+|---|---|---|
+| Runner detenido | El circuit breaker paró el runner | Sprint Board (panel del daemon) |
+| Historias para aceptar | Historias en `review` | Sprint Review |
+| Historias bloqueadas | Historias con bloqueo, con su motivo | Detalle de la historia |
+| Historias por aprobar | Tag `requiere-aprobacion` sin `aprobada` | Sprint Planning |
+| Planes por revisar | Tag `revisar-plan` sin `plan-aprobado` | Sprint Planning |
+| Asignadas a personas | Historias del sprint asignadas a un usuario | Detalle de la historia |
+| Borradores de refinamiento | Borradores de historia sin aprobar | Refinement Studio |
+| Invariantes propuestas | Invariantes en borrador del Architect | Decisions / ADRs |
+| Ideas y decisiones pendientes | Decisiones en estado `proposed` | Decisions / ADRs |
+
+La misma lista está en la API: `GET /api/projects/{id}/inbox`.
+
+---
+
+## 18. Preguntas Frecuentes (FAQ)
 
 ### ¿Se requiere Docker o Kubernetes para usar OrqestrAI?
 **No.** OrqestrAI es un binario autocontenido. No requiere contenedores ni servicios adicionales.

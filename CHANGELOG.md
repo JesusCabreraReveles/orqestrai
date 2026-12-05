@@ -5,6 +5,19 @@ All notable changes to OrqestrAI are documented here. The format follows
 
 Each release is licensed under FSL-1.1-ALv2 and becomes available under Apache-2.0 two years after its release date.
 
+## [Unreleased]
+
+### Added
+
+- Resumable agent turns: each Claude Code turn runs with its own session id. If OrqestrAI stops in the middle of a
+  turn, the next turn of the same task resumes that session (`claude --resume`) instead of starting over (up to
+  2 times per task, within 48 hours; falls back to a fresh turn when the session no longer exists).
+- "Esperando por ti" inbox: one view, with a counter in the sidebar, of everything waiting for the Product Owner
+  (stories to accept, blocked stories, approval and plan gates, refinement drafts, proposed invariants and decisions,
+  and a tripped circuit breaker). Also available as `GET /api/projects/{id}/inbox`.
+- Claude Code skill (`orqestrai skill install` / `orqestrai skill print`) describing the OrqestrAI workflow per role.
+- The MCP server now returns instructions on connect: the agent's id, role, project and role rules.
+
 ## [0.1.0] - 2026-12-04
 
 First public release.

@@ -43,6 +43,7 @@ impl RunnerSupervisor {
     pub fn spawn(self: Arc<Self>) {
         tokio::spawn(async move {
             info!("🚀 [OrqestrAI Daemon] Supervisor loop iniciado");
+            crate::runner::sessions::mark_orphans_interrupted(&self.pool).await;
             self.run_loop().await;
         });
     }

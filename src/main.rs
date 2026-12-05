@@ -85,6 +85,41 @@ enum Commands {
         #[arg(long, default_value_t = false)]
         once: bool,
     },
+    /// Skill de Claude Code para trabajar con OrqestrAI por MCP
+    Skill {
+        #[command(subcommand)]
+        action: SkillAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum SkillAction {
+    /// Instala la skill en ~/.claude/skills/orqestrai (o en el proyecto indicado con --project-dir)
+    Install {
+        /// Carpeta de un proyecto: instala en <carpeta>/.claude/skills/orqestrai, solo para ese proyecto
+        #[arg(long)]
+        project_dir: Option<std::path::PathBuf>,
+    },
+    /// Muestra la skill por la salida estándar
+    Print,
+}
+
+/// Skill de Claude Code incluida en el binario (skills/orqestrai/SKILL.md).
+const ORQESTRAI_SKILL: &str = include_str!("../skills/orqestrai/SKILL.md");
+
+fn install_skill(project_dir: Option<std::path::PathBuf>) -> Result<std::path::PathBuf, String> {
+    let base = match project_dir {
+        Some(dir) => dir.join(".claude"),
+        None => std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(|h| std::path::PathBuf::from(h).join(".claude"))
+            .ok_or("No se encontró la carpeta personal (HOME)")?,
+    };
+    let dir = base.join("skills").join("orqestrai");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear {}: {}", dir.display(), e))?;
+    let file = dir.join("SKILL.md");
+    std::fs::write(&file, ORQESTRAI_SKILL).map_err(|e| format!("No se pudo escribir {}: {}", file.display(), e))?;
+    Ok(file)
 }
 
 #[derive(Subcommand)]
@@ -357,6 +392,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             mcp::run_stdio_mcp_server(pool, config).await?;
         }
+        Commands::Skill { action } => match action {
+            SkillAction::Print => print!("{}", ORQESTRAI_SKILL),
+            SkillAction::Install { project_dir } => match install_skill(project_dir) {
+                Ok(file) => println!("✅ Skill de OrqestrAI instalada en {}. Claude Code la carga en la próxima sesión.", file.display()),
+                Err(e) => {
+                    eprintln!("❌ {}", e);
+                    std::process::exit(1);
+                }
+            },
+        },
         Commands::User { action } => {
             let db_url = resolve_db_url(&cli.db, None);
             let pool = db::init_db(&db_url).await?;

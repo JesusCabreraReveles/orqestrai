@@ -3,6 +3,7 @@ pub mod deliverables;
 pub mod dependencies;
 pub mod planning;
 pub mod rework;
+pub mod inbox;
 pub mod events;
 pub mod handlers;
 pub mod permissions;
@@ -97,6 +98,7 @@ pub fn create_router_with_supervisor(
         .route("/tasks/{task_id}", patch(handlers::update_task).delete(handlers::delete_task))
         .route("/projects/{project_id}/epics", get(handlers::list_epics).post(handlers::create_epic))
         .route("/projects/{project_id}/rework", get(rework::list_rework_handler))
+        .route("/projects/{project_id}/inbox", get(inbox::inbox_handler))
         .route("/projects/{project_id}/repositories", get(handlers::list_project_repositories_handler).post(handlers::create_project_repository_handler))
         .route("/projects/{project_id}/repositories/{repo_id}", put(handlers::update_project_repository_handler).delete(handlers::delete_project_repository_handler))
         .route("/projects/{project_id}/tags", get(handlers::list_project_tags))
