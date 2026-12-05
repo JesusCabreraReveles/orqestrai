@@ -7,6 +7,8 @@ Each release is licensed under FSL-1.1-ALv2 and becomes available under Apache-2
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Resumable agent turns: each Claude Code turn runs with its own session id. If OrqestrAI stops in the middle of a
@@ -17,6 +19,7 @@ Each release is licensed under FSL-1.1-ALv2 and becomes available under Apache-2
   and a tripped circuit breaker). Also available as `GET /api/projects/{id}/inbox`.
 - Claude Code skill (`orqestrai skill install` / `orqestrai skill print`) describing the OrqestrAI workflow per role.
 - The MCP server now returns instructions on connect: the agent's id, role, project and role rules.
+- `orqestrai --version` prints the installed version.
 
 ## [0.1.0] - 2026-12-04
 
@@ -69,4 +72,5 @@ First public release.
 - Upgrade guide for existing installations (`docs/guides/actualizar-instalacion.md`) and a migration checksum
   script (`scripts/fix_migration_checksums.sh`).
 
+[0.2.0]: https://github.com/JesusCabreraReveles/orqestrai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/JesusCabreraReveles/orqestrai/releases/tag/v0.1.0

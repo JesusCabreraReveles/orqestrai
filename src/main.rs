@@ -21,7 +21,7 @@ use std::net::SocketAddr;
 use tracing::info;
 
 #[derive(Parser)]
-#[command(name = "orqestrai")]
+#[command(name = "orqestrai", version)]
 #[command(about = "OrqestrAI: Self-Hosted Multi-Agent Engineering Hub", long_about = None)]
 struct Cli {
     #[command(subcommand)]
