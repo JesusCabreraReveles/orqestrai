@@ -63,6 +63,12 @@ Captured from a demo installation with fictional data (`scripts/seed_demo.py`).
 **Project invariants**: rules agents must never break. The Architect proposes, the PO activates; QA rejects violations.
 ![Project invariants](docs/screenshots/06-invariants.jpg)
 
+**A story's journey**: the same story moves from Ready to In Progress, QA and Review as the agents complete their tasks.
+![A story moving across the board](docs/screenshots/08-story-journey.jpg)
+
+**Themes**: eight light and dark themes. From left to right and top to bottom: Deep Dark, Midnight Black, Nordic Slate, Warm Sand, Clean Studio, DevOps Studio, Scrum Master and Agile Canvas.
+![The Sprint Board in all eight themes](docs/screenshots/07-themes.jpg)
+
 ## Requirements
 
 - Rust 1.85 or newer (edition 2024)
