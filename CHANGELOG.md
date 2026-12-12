@@ -7,6 +7,29 @@ Each release is licensed under FSL-1.1-ALv2 and becomes available under Apache-2
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- Evidence-based retrospective: a new **Retrospectiva** view with each sprint's key figures (stories and points
+  done, first-pass QA rate, rejections, tokens per story, duration, blocks, resumed turns), rework by cause, turns
+  per role with their model and role-rules version, rule changes during the sprint and a comparison with the last
+  five closed sprints. Calculated without an LLM; live for an active sprint, snapshotted when the sprint closes.
+  Also `GET /api/projects/{id}/retrospectives` and `GET /api/sprints/{id}/retrospective`.
+- Rework causes: every rejection (automatic verification, QA or Product Owner) is stored with a cause from a fixed
+  list. QA states it in its verdict (`VEREDICTO: RECHAZADA [cause] — reason`), the PO picks it in Sprint Review or
+  sends `cause` to the review-reject API. Earlier QA rejections are recovered from the runner log, unclassified.
+- Role rules with versions: every change to a role creates a version, with author and an optional note; the roles
+  view shows the history, a line diff and a restore button (restoring creates a new version).
+- Every agent turn (development and QA, on any CLI) records its role, model, role-rules version, agent revision
+  and OrqestrAI version.
+
+### Fixed
+
+- Closing a sprint now records its end time, so its duration is known.
+- Sprint Planning and the journey bar no longer count stories already in progress, in review or done as pending
+  planning (the Tech Lead only plans backlog or ready stories), and the bulk breakdown notice shows next to its button.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
@@ -72,5 +95,6 @@ First public release.
 - Upgrade guide for existing installations (`docs/guides/actualizar-instalacion.md`) and a migration checksum
   script (`scripts/fix_migration_checksums.sh`).
 
+[0.3.0]: https://github.com/JesusCabreraReveles/orqestrai/releases/tag/v0.3.0
 [0.2.0]: https://github.com/JesusCabreraReveles/orqestrai/releases/tag/v0.2.0
 [0.1.0]: https://github.com/JesusCabreraReveles/orqestrai/releases/tag/v0.1.0

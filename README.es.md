@@ -39,6 +39,9 @@ deciden demasiado por su cuenta. OrqestrAI hace lo contrario:
   el incremento, con tus observaciones convertidas en trabajo trazable hasta que un agente las corrige.
 - **Invariantes**: reglas del proyecto que los agentes nunca deben romper. El agente Architect puede proponerlas,
   solo tú las activas y la auditoría de QA rechaza las historias que incumplen una crítica.
+- **Retrospectiva basada en evidencia**: por sprint, QA a la primera, retrabajo por causa, turnos por rol con su
+  modelo y versión de reglas, y la comparación con sprints anteriores, sin LLM. Las reglas de los roles tienen
+  versiones: ves qué cambió y puedes volver atrás.
 - **FinOps**: seguimiento de tokens y costes con precios por modelo.
 - **Servidor MCP** por stdio y HTTP (JSON-RPC 2.0) con más de 40 herramientas, para que agentes externos (Claude
   Code, Cursor, Antigravity y otros) lean y actualicen el tablero.

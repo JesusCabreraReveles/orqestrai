@@ -16,6 +16,7 @@
     PanelLeftOpen,
     MessagesSquare,
     Layers,
+    RotateCcw,
     BookOpen,
     BarChart3
   } from 'lucide-svelte';
@@ -79,6 +80,7 @@
         { id: 'backlog', name: 'Backlog & Épicas', icon: ListTodo },
         { id: 'refinement', name: 'Refinement Studio', icon: MessagesSquare },
         { id: 'planning', name: 'Sprint Planning', icon: Layers },
+        { id: 'retro', name: 'Retrospectiva', icon: RotateCcw },
       ],
     },
     {

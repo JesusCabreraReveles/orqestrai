@@ -44,10 +44,12 @@
   let totalStories = $derived(stories.length);
   let totalSp = $derived(stories.reduce((acc, s) => acc + (s.story_points || 0), 0));
 
+  // Una historia ya no necesita planificación si tiene tareas o si ya pasó de backlog/ready
+  // (en curso, QA, review o hecha): el Tech Lead solo desglosa historias en backlog o ready.
   let storiesWithTasksCount = $derived.by(() => {
     return stories.filter(s => {
       const list = tasksByStory[s.id] || [];
-      return list.length > 0;
+      return list.length > 0 || !['backlog', 'ready'].includes(s.status);
     }).length;
   });
 

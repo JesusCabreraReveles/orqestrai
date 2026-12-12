@@ -3,6 +3,7 @@
   import { rework } from '../../rework.svelte';
   import { owner } from '../../owner.svelte';
   import { onMount } from 'svelte';
+  import { loadCauses, type ReworkCause } from '../../retroCauses';
   import type { Story, Project, Sprint, ProjectReadinessReport, Decision, EgmAuditResult } from '../../types';
   import {
     CheckSquare,
@@ -68,6 +69,9 @@
   // Deliverables feedback modal
   let activeObservingDeliverableId = $state<string | null>(null);
   let poObservationText = $state('');
+  // Causa del rechazo, para la retrospectiva
+  let poObservationCause = $state('');
+  let reworkCauses = $state<ReworkCause[]>([]);
   let isSubmittingObservation = $state(false);
   let observationSuccessMsg = $state<string | null>(null);
 
@@ -368,7 +372,9 @@
   function openObservationModal(delivId: string) {
     activeObservingDeliverableId = delivId;
     poObservationText = deliverableNotes[delivId] || '';
+    poObservationCause = '';
     observationSuccessMsg = null;
+    loadCauses().then(c => (reworkCauses = c));
   }
 
   function closeObservationModal() {
@@ -390,6 +396,12 @@
         for (const sId of deliv.linkedStoryIds) {
           const targetStory = sprintStories.find(s => s.id === sId);
           try {
+            // Evidencia para la retrospectiva: rechazo del PO con su causa
+            await fetch(`/api/stories/${sId}/rework`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cause: poObservationCause || null, reason: poObservationText.trim() }),
+            });
             // Update status to ready (not in_progress, to avoid WIP saturation)
             await fetch(`/api/stories/${sId}/status`, {
               method: 'PATCH',
@@ -849,6 +861,23 @@
                   placeholder="Ej.: Abrí la app con el backend corriendo y el botón de guardar no responde."
                   class="w-full text-xs p-2.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-amber-400 text-[var(--text-primary)] outline-none resize-y"
                 ></textarea>
+              </div>
+
+              <div>
+                <label for="po-cause-{deliv.id}" class="block text-xs font-bold text-[var(--text-primary)] mb-1">
+                  ¿A qué se debe, sobre todo?
+                </label>
+                <select
+                  id="po-cause-{deliv.id}"
+                  bind:value={poObservationCause}
+                  class="w-full text-xs p-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-amber-400 text-[var(--text-primary)] outline-none cursor-pointer"
+                >
+                  <option value="">No lo sé (sin clasificar)</option>
+                  {#each reworkCauses as c (c.key)}
+                    <option value={c.key}>{c.label}</option>
+                  {/each}
+                </select>
+                <p class="text-[10px] text-[var(--text-muted)] mt-1">Se usa en la retrospectiva para ver de dónde viene el retrabajo.</p>
               </div>
 
               {#if observationSuccessMsg}

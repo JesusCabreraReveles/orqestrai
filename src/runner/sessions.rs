@@ -13,6 +13,9 @@ pub const MAX_RESUMES: i64 = 2;
 /// Una sesión interrumpida hace más de esto ya no se reanuda (el contexto del CLI puede no existir).
 pub const RESUME_WINDOW_HOURS: i64 = 48;
 
+/// `task_id` con que se registran los turnos de auditoría de QA (no se reanudan).
+pub const QA_AUDIT_TASK: &str = "qa-audit";
+
 /// Cómo arrancar el CLI del agente en este turno.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SessionPlan {
@@ -107,33 +110,93 @@ pub async fn plan_for_task(pool: &SqlitePool, story_id: &str, task_id: &str, age
     }
 }
 
-/// Registra el inicio del turno. En una reanudación, la misma fila vuelve a `running`.
-pub async fn start(pool: &SqlitePool, plan: &SessionPlan, story_id: &str, task_id: &str, agent_id: &str, working_dir: &str) {
+/// Con qué trabajó el agente en este turno: queda en la sesión para la retrospectiva.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TurnContext {
+    pub role: String,
+    pub model: Option<String>,
+    /// Versión vigente de las reglas del rol (`project_role_versions`).
+    pub role_version: Option<i64>,
+    pub agent_revision_id: Option<String>,
+    /// CLI que ejecuta el turno: `claude` o `agy`.
+    pub cli: String,
+}
+
+impl TurnContext {
+    pub async fn for_agent(pool: &SqlitePool, agent: &crate::db::models::Agent, cli: &str) -> Self {
+        TurnContext {
+            role: agent.role.clone(),
+            model: Some(agent.model_name.clone()).filter(|m| !m.trim().is_empty()),
+            role_version: crate::retro::role_versions::current_version(pool, &agent.role).await,
+            agent_revision_id: agent.current_revision_id.clone(),
+            cli: cli.to_string(),
+        }
+    }
+}
+
+/// Registra el inicio del turno y devuelve el id con que se cierra. En una reanudación, la misma fila
+/// vuelve a `running`. Un CLI sin sesiones (`SessionPlan::None`) también queda registrado, con un id
+/// propio que no se reanuda nunca.
+pub async fn start(
+    pool: &SqlitePool,
+    plan: &SessionPlan,
+    story_id: &str,
+    task_id: &str,
+    agent_id: &str,
+    working_dir: &str,
+    ctx: &TurnContext,
+) -> String {
     let pid = std::process::id() as i64;
-    let res = match plan {
-        SessionPlan::New(id) => sqlx::query(
-            "INSERT INTO agent_sessions (id, story_id, task_id, agent_id, cli, working_dir, owner_pid) VALUES (?, ?, ?, ?, 'claude', ?, ?)",
-        )
-        .bind(id)
-        .bind(story_id)
-        .bind(task_id)
-        .bind(agent_id)
-        .bind(working_dir)
-        .bind(pid)
-        .execute(pool)
-        .await,
-        SessionPlan::Resume(id) => sqlx::query(
-            "UPDATE agent_sessions SET status = 'running', owner_pid = ?, resume_count = resume_count + 1, ended_at = NULL WHERE id = ?",
-        )
-        .bind(pid)
-        .bind(id)
-        .execute(pool)
-        .await,
-        SessionPlan::None => return,
+    let app_version = env!("CARGO_PKG_VERSION");
+    let (id, res) = match plan {
+        SessionPlan::Resume(id) => (
+            id.clone(),
+            sqlx::query(
+                "UPDATE agent_sessions SET status = 'running', owner_pid = ?, resume_count = resume_count + 1, ended_at = NULL,
+                     role = ?, model = ?, role_version = ?, agent_revision_id = ?, app_version = ?
+                 WHERE id = ?",
+            )
+            .bind(pid)
+            .bind(&ctx.role)
+            .bind(&ctx.model)
+            .bind(ctx.role_version)
+            .bind(&ctx.agent_revision_id)
+            .bind(app_version)
+            .bind(id)
+            .execute(pool)
+            .await,
+        ),
+        SessionPlan::New(_) | SessionPlan::None => {
+            let (id, cli) = match plan {
+                SessionPlan::New(id) => (id.clone(), "claude".to_string()),
+                _ => (format!("turn-{}", uuid::Uuid::new_v4()), if ctx.cli.is_empty() { "other".into() } else { ctx.cli.clone() }),
+            };
+            let r = sqlx::query(
+                "INSERT INTO agent_sessions (id, story_id, task_id, agent_id, cli, working_dir, owner_pid,
+                     role, model, role_version, agent_revision_id, app_version)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&id)
+            .bind(story_id)
+            .bind(task_id)
+            .bind(agent_id)
+            .bind(&cli)
+            .bind(working_dir)
+            .bind(pid)
+            .bind(&ctx.role)
+            .bind(&ctx.model)
+            .bind(ctx.role_version)
+            .bind(&ctx.agent_revision_id)
+            .bind(app_version)
+            .execute(pool)
+            .await;
+            (id, r)
+        }
     };
     if let Err(e) = res {
         warn!("[Sesiones] No se pudo registrar la sesión del agente: {}", e);
     }
+    id
 }
 
 /// Cierra el turno: `completed` si el CLI salió con 0, `failed` en otro caso.
@@ -193,6 +256,10 @@ mod tests {
         pool
     }
 
+    fn ctx() -> TurnContext {
+        TurnContext { role: "developer".into(), model: Some("opus".into()), role_version: Some(1), agent_revision_id: None, cli: "claude".into() }
+    }
+
     async fn status(pool: &SqlitePool, id: &str) -> String {
         sqlx::query_scalar("SELECT status FROM agent_sessions WHERE id = ?").bind(id).fetch_one(pool).await.unwrap()
     }
@@ -203,7 +270,7 @@ mod tests {
         // Turno nuevo
         let plan = plan_for_task(&pool, "s1", "t1", "a1", "/wt").await;
         let SessionPlan::New(id) = plan.clone() else { panic!("esperaba sesión nueva") };
-        start(&pool, &plan, "s1", "t1", "a1", "/wt").await;
+        start(&pool, &plan, "s1", "t1", "a1", "/wt", &ctx()).await;
 
         // El proceso dueño "muere": simulamos un pid que no existe
         sqlx::query("UPDATE agent_sessions SET owner_pid = 999999 WHERE id = ?").bind(&id).execute(&pool).await.unwrap();
@@ -218,7 +285,7 @@ mod tests {
         for _ in 0..MAX_RESUMES {
             let plan = plan_for_task(&pool, "s1", "t1", "a1", "/wt").await;
             assert_eq!(plan, SessionPlan::Resume(id.clone()));
-            start(&pool, &plan, "s1", "t1", "a1", "/wt").await;
+            start(&pool, &plan, "s1", "t1", "a1", "/wt", &ctx()).await;
             assert_eq!(status(&pool, &id).await, "running");
             sqlx::query("UPDATE agent_sessions SET owner_pid = 999999 WHERE id = ?").bind(&id).execute(&pool).await.unwrap();
             mark_orphans_interrupted(&pool).await;
@@ -230,7 +297,7 @@ mod tests {
     async fn finished_or_live_sessions_are_not_resumed() {
         let pool = db().await;
         let plan = plan_for_task(&pool, "s1", "t1", "a1", "/wt").await;
-        start(&pool, &plan, "s1", "t1", "a1", "/wt").await;
+        start(&pool, &plan, "s1", "t1", "a1", "/wt", &ctx()).await;
         let id = plan.id().unwrap().to_string();
 
         // Proceso vivo (este mismo): no es huérfana
@@ -239,6 +306,33 @@ mod tests {
 
         finish(&pool, &id, 1).await;
         assert_eq!(status(&pool, &id).await, "failed");
+        assert!(matches!(plan_for_task(&pool, "s1", "t1", "a1", "/wt").await, SessionPlan::New(_)));
+    }
+
+    #[tokio::test]
+    async fn every_turn_records_its_context() {
+        let pool = db().await;
+        let agent = crate::db::models::Agent {
+            id: "a1".into(), project_id: None, name: "Dev".into(), role: "developer".into(), provider: "anthropic".into(),
+            model_name: "claude-opus".into(), status: "active".into(), current_task_id: None, system_prompt: None,
+            owner_id: None, slug: None, current_revision_id: Some("rev-1".into()), created_at: None,
+        };
+        let ctx = TurnContext::for_agent(&pool, &agent, "agy").await;
+        assert_eq!(ctx.role_version, Some(1));
+        // CLI sin sesiones: se registra igual, con un id propio
+        let id = start(&pool, &SessionPlan::None, "s1", "t1", "a1", "/wt", &ctx).await;
+        assert!(id.starts_with("turn-"));
+        let row: (String, String, Option<String>, Option<i64>, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT cli, role, model, role_version, agent_revision_id, app_version FROM agent_sessions WHERE id = ?",
+        )
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row, ("agy".into(), "developer".into(), Some("claude-opus".into()), Some(1), Some("rev-1".into()), Some(env!("CARGO_PKG_VERSION").into())));
+        // y nunca se reanuda (no es de claude)
+        sqlx::query("UPDATE agent_sessions SET owner_pid = 999999 WHERE id = ?").bind(&id).execute(&pool).await.unwrap();
+        mark_orphans_interrupted(&pool).await;
         assert!(matches!(plan_for_task(&pool, "s1", "t1", "a1", "/wt").await, SessionPlan::New(_)));
     }
 

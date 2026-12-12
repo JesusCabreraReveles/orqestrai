@@ -231,7 +231,7 @@ pub async fn create_sprint(
     activate: bool,
 ) -> Result<Sprint, sqlx::Error> {
     if activate {
-        sqlx::query("UPDATE sprints SET status = 'completed' WHERE project_id = ? AND status = 'active'")
+        sqlx::query("UPDATE sprints SET status = 'completed', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP) WHERE project_id = ? AND status = 'active'")
             .bind(project_id)
             .execute(pool)
             .await?;
@@ -333,12 +333,15 @@ pub async fn close_sprint(pool: &SqlitePool, sprint_id: &str) -> Result<Option<S
 
     // 2. Mark sprint as completed
     sqlx::query(
-        "UPDATE sprints SET status = 'completed', end_date = CURRENT_DATE, velocity_sp = ? WHERE id = ?"
+        "UPDATE sprints SET status = 'completed', end_date = CURRENT_DATE, ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP), velocity_sp = ? WHERE id = ?"
     )
     .bind(real_velocity)
     .bind(sprint_id)
     .execute(pool)
     .await?;
+
+    // Foto de la retrospectiva al cerrar
+    crate::retro::report::snapshot(pool, sprint_id).await;
 
     sqlx::query_as::<_, Sprint>("SELECT * FROM sprints WHERE id = ?")
         .bind(sprint_id)
@@ -387,7 +390,7 @@ pub async fn activate_sprint(
         )));
     }
 
-    sqlx::query("UPDATE sprints SET status = 'completed' WHERE project_id = ? AND status = 'active'")
+    sqlx::query("UPDATE sprints SET status = 'completed', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP) WHERE project_id = ? AND status = 'active'")
         .bind(project_id)
         .execute(pool)
         .await?;
@@ -4228,7 +4231,13 @@ pub async fn update_project_role(
     .execute(pool)
     .await?;
 
-    get_project_role(pool, role_id, project_id).await
+    let updated = get_project_role(pool, role_id, project_id).await?;
+    if let Some(r) = &updated {
+        // Cada cambio queda en el historial de versiones del rol
+        let author = crate::api::auth::actor_id();
+        crate::retro::role_versions::snapshot(pool, r, Some(&author), payload.change_note.as_deref()).await?;
+    }
+    Ok(updated)
 }
 
 // ==========================================

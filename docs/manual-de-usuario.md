@@ -23,7 +23,8 @@ Bienvenido a **OrqestrAI: Self-Hosted Multi-Agent Engineering Hub**. Este docume
 15. [Métricas de Ingeniería](#15-métricas-de-ingeniería)
 16. [Enrutado de Historias en Proyectos Multi-Repo](#16-enrutado-de-historias-en-proyectos-multi-repo)
 17. [Esperando por ti: la bandeja del PO](#17-esperando-por-ti-la-bandeja-del-po)
-18. [Preguntas Frecuentes (FAQ)](#18-preguntas-frecuentes-faq)
+18. [Retrospectiva basada en evidencia](#18-retrospectiva-basada-en-evidencia)
+19. [Preguntas Frecuentes (FAQ)](#19-preguntas-frecuentes-faq)
 
 ---
 
@@ -137,6 +138,16 @@ Al hacer clic en el botón *"Studio"* de cualquier agente:
 
 ### Método 3: Registro Rápido
 Pulsa **"Registrar Agente"** para ingresar manualmente el nombre, rol, proveedor y modelo en 10 segundos.
+
+### Roles y su historial de versiones
+En **Agents → Roles & Gobernanza** editas las reglas, las herramientas MCP permitidas y la plantilla de prompt de cada rol (Developer, QA, Tech Lead, Architect, Scrum Master).
+
+- Cada vez que guardas un rol se crea una **versión nueva** (v1, v2, v3…). Puedes escribir el motivo del cambio junto al botón de guardar.
+- **Historial** muestra todas las versiones, quién y cuándo las creó, y qué cambió respecto a la anterior, línea a línea.
+- **Restaurar** vuelve el rol al contenido de una versión anterior. La restauración también crea una versión nueva, así que el historial nunca se pierde.
+- Cada turno de un agente guarda con qué versión de las reglas de su rol trabajó. La [retrospectiva](#18-retrospectiva-basada-en-evidencia) lo usa para comparar antes y después de un cambio.
+
+Por API: `GET /api/roles/{rol}/versions` y `POST /api/roles/{rol}/versions/{n}/restore` (solo administradores).
 
 ---
 
@@ -379,6 +390,8 @@ curl -X PUT    http://localhost:3000/api/deliverables/<id> -H "Content-Type: app
 curl -X DELETE http://localhost:3000/api/deliverables/<id>
 ```
 
+Cuando registras una observación sobre un entregable, eliges también **a qué se debe, sobre todo** (criterio ambiguo, falta de contexto, patrón de arquitectura, prueba fallida, violación de invariante, regresión, entrega incompleta u otra). Si no lo sabes, queda sin clasificar. La causa alimenta la [retrospectiva](#18-retrospectiva-basada-en-evidencia).
+
 ---
 
 ## 15. Métricas de Ingeniería
@@ -460,7 +473,38 @@ La misma lista está en la API: `GET /api/projects/{id}/inbox`.
 
 ---
 
-## 18. Preguntas Frecuentes (FAQ)
+## 18. Retrospectiva basada en evidencia
+
+La vista **Retrospectiva** (barra lateral, en *Ciclo Scrum*) muestra cómo trabajó el equipo en un sprint. Se calcula sin LLM, solo con lo que el hub registró:
+
+- **Cifras clave:** historias y puntos hechos, *QA a la primera*, rechazos, tokens por historia, duración, bloqueos y turnos reanudados. Cada cifra se compara con el promedio de los sprints anteriores.
+- **Retrabajo por causa:** de dónde vino cada rechazo.
+- **Turnos por rol:** cuántos turnos hizo cada rol, cuántos fallaron, con qué modelo y con qué versión de las reglas de su rol.
+- **Cambios de reglas durante el sprint**, y la tabla de **comparación** con los últimos 5 sprints cerrados.
+- **Historias del sprint**, de la que tuvo más rechazos a la que menos.
+
+Un sprint activo se ve **en vivo** y se recalcula cuando algo cambia. Al **cerrar el sprint** se guarda una foto del informe, que ya no cambia aunque después se muevan o borren historias.
+
+### De dónde salen las causas
+Cada rechazo de una entrega se guarda con una causa de una lista fija:
+
+| Origen | Causa |
+|---|---|
+| Verificación automática | Siempre *prueba fallida*. |
+| QA del runner | QA la indica en su veredicto: `VEREDICTO: RECHAZADA [causa] — motivo`. Si no la indica, queda *sin clasificar*. |
+| Product Owner | La eliges al registrar una observación en Sprint Review, o con `cause` en `POST /api/stories/{id}/review/reject`. |
+
+Los rechazos de QA anteriores a esta versión se recuperaron del registro del runner, sin causa.
+
+### Cómo leerla
+- *QA a la primera* solo cuenta las historias que pasaron por verificación automática o QA; las hechas sin QA no cuentan.
+- Con menos de 10 historias entregadas, el informe avisa que son pocos datos: úsalo como referencia, no como tendencia.
+
+Por API: `GET /api/projects/{id}/retrospectives` (lista de sprints) y `GET /api/sprints/{id}/retrospective` (informe).
+
+---
+
+## 19. Preguntas Frecuentes (FAQ)
 
 ### ¿Se requiere Docker o Kubernetes para usar OrqestrAI?
 **No.** OrqestrAI es un binario autocontenido. No requiere contenedores ni servicios adicionales.

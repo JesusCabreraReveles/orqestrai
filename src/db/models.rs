@@ -382,6 +382,9 @@ pub struct UpdateProjectRolePayload {
     pub rules_markdown: Option<String>,
     pub allowed_tools_json: Option<String>,
     pub system_prompt_template: Option<String>,
+    /// Por qué cambió el rol; queda en su historial de versiones.
+    #[serde(default)]
+    pub change_note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]

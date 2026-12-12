@@ -84,8 +84,13 @@
 
   let totalSp = $derived(stories.reduce((acc, s) => acc + (s.story_points || 0), 0));
 
+  /** El Tech Lead solo desglosa historias en backlog o ready; las que ya avanzaron no se planifican. */
+  function isPlannable(s: Story): boolean {
+    return ['backlog', 'ready'].includes(s.status);
+  }
+
   let storiesWithTasksCount = $derived.by(() => {
-    return stories.filter(s => (tasksByStory[s.id] || []).length > 0).length;
+    return stories.filter(s => (tasksByStory[s.id] || []).length > 0 || !isPlannable(s)).length;
   });
 
   let allCompleted = $derived(
@@ -154,7 +159,7 @@
   // Sprint Planning por el agente Tech Lead (lee el código y desglosa con su contexto).
   // Se ejecuta en el servidor en segundo plano; el resultado llega por SSE.
   let planningIds = $state<Set<string>>(new Set());
-  let planningNotice = $state<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  let planningNotice = $state<{ kind: 'ok' | 'error'; text: string; bulk?: boolean } | null>(null);
 
   function setPlanning(ids: string[], on: boolean) {
     const next = new Set(planningIds);
@@ -194,9 +199,9 @@
       if (skipped.length) {
         parts.push(`${skipped.length} quedan para después: ${skipped.slice(0, 4).map(s => `${s.title.split(':')[0]} (${s.reason})`).join('; ')}${skipped.length > 4 ? '…' : ''}. Las bloqueadas las planifica el runner cuando se desbloqueen.`);
       }
-      planningNotice = { kind: 'ok', text: parts.join(' ') };
+      planningNotice = { kind: 'ok', text: parts.join(' '), bulk: true };
     } catch (e) {
-      planningNotice = { kind: 'error', text: `No se pudo pedir el desglose: ${e instanceof Error ? e.message : e}` };
+      planningNotice = { kind: 'error', text: `No se pudo pedir el desglose: ${e instanceof Error ? e.message : e}`, bulk: true };
     }
   }
 
@@ -382,6 +387,12 @@
     </div>
   </div>
 
+  {#if planningNotice?.bulk}
+    <div class="p-2 rounded-lg text-[11px] border {planningNotice.kind === 'error' ? 'border-rose-500/40 bg-rose-500/10 text-rose-200' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}">
+      {planningNotice.text}
+    </div>
+  {/if}
+
   <!-- Main 2-Column Planning Studio -->
   <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-hidden">
     
@@ -548,7 +559,7 @@
               </div>
             </div>
 
-            {#if planningNotice}
+            {#if planningNotice && !planningNotice.bulk}
               <div class="p-2 rounded-lg text-[11px] border {planningNotice.kind === 'error' ? 'border-rose-500/40 bg-rose-500/10 text-rose-200' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'}">
                 {planningNotice.text}
               </div>
@@ -556,7 +567,16 @@
 
             <!-- Tasks List -->
             <div class="space-y-2">
-              {#if currentTasks.length === 0}
+              {#if currentTasks.length === 0 && !isPlannable(selectedStory)}
+                <div class="p-6 rounded-xl border border-dashed border-[var(--border-subtle)] text-center space-y-1 bg-[var(--bg-subtle)]/50">
+                  <div class="text-xs text-[var(--text-secondary)] font-medium">
+                    Esta historia ya pasó de planificación: está en <strong>{selectedStory.status}</strong> sin tareas técnicas.
+                  </div>
+                  <div class="text-[10px] text-[var(--text-muted)]">
+                    El Tech Lead solo desglosa historias en backlog o ready. Si necesitas tareas, añádelas a mano abajo, o devuélvela a ready desde el tablero.
+                  </div>
+                </div>
+              {:else if currentTasks.length === 0}
                 <div class="p-6 rounded-xl border border-dashed border-[var(--border-subtle)] text-center space-y-2 bg-[var(--bg-subtle)]/50">
                   <div class="text-xs text-[var(--text-muted)] font-medium">
                     Esta historia aún no tiene tareas técnicas desglosadas.

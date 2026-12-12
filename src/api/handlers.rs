@@ -808,6 +808,9 @@ pub struct RejectReviewRequest {
     pub feedback: String,
     #[serde(default)]
     pub discard: bool,
+    /// Causa del rechazo (clave de `retro::CAUSES`); sin ella queda sin clasificar.
+    #[serde(default)]
+    pub cause: Option<String>,
 }
 
 /// Revisión humana: rechaza una historia en 'review' con hallazgos; opcionalmente descarta lo integrado.
@@ -817,7 +820,7 @@ pub async fn reject_review_handler(
     Json(payload): Json<RejectReviewRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     use crate::runner::dispatcher::ReviewRejectError::*;
-    match crate::runner::dispatcher::reject_review(&state.db, Some(&state.broadcaster), &story_id, &payload.feedback, payload.discard).await {
+    match crate::runner::dispatcher::reject_review(&state.db, Some(&state.broadcaster), &story_id, &payload.feedback, payload.discard, payload.cause.as_deref()).await {
         Ok(message) => Ok(Json(serde_json::json!({ "status": "success", "story_id": story_id, "message": message }))),
         Err(BadRequest(m)) => Err((StatusCode::BAD_REQUEST, m)),
         Err(NotFound(m)) => Err((StatusCode::NOT_FOUND, m)),
@@ -3836,6 +3839,7 @@ mod tests {
             rules_markdown: Some("- Regla actualizada de arquitectura".to_string()),
             allowed_tools_json: None,
             system_prompt_template: None,
+            change_note: None,
         };
 
         let Json(updated) = update_project_role_handler(

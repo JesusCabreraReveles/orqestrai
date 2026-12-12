@@ -36,6 +36,9 @@ OrqestrAI takes the opposite approach:
   increment, with your observations turned into tracked work and visible until an agent fixes them.
 - **Invariants**: project rules agents must never break. The Architect agent can propose them, only you activate
   them, and the QA audit rejects stories that break critical ones.
+- **Evidence-based retrospective**: each sprint's first-pass QA rate, rework by cause, turns per role with their
+  model and rules version, and a comparison with earlier sprints, calculated without an LLM. Role rules are
+  versioned, so you can see what changed and roll it back.
 - **FinOps**: token and cost tracking with per-model pricing.
 - **MCP server** over stdio and HTTP (JSON-RPC 2.0) with 40+ tools, so external agents (Claude Code, Cursor,
   Antigravity, others) can read and update the board.

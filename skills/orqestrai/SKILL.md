@@ -72,6 +72,9 @@ inventes: deja la subtarea como está, explica el bloqueo en el `summary` o con 
 - Audita con `egm_audit_story` las historias en `qa`: Definition of Done, subtareas completas,
   criterios de aceptación e invariantes. Revisa la evidencia con `evidence_get`.
 - Solo auditas: no modifiques el código de la historia.
+- Si rechazas una entrega, di la causa principal de esta lista: `ambiguous_criteria`, `missing_context`,
+  `architecture_pattern`, `failing_tests`, `invariant_violation`, `regression`, `incomplete` u `other`. La
+  retrospectiva del sprint mide de dónde viene el retrabajo con esas causas.
 
 ## Scrum Master y refinamiento
 

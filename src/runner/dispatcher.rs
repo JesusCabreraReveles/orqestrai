@@ -686,7 +686,13 @@ impl RunnerDispatcher {
                     0, 0.0,
                 ).await;
             }
-            sessions::start(&self.pool, &session, &story.id, &active_task.id, &dev.id, &ws.worktree_path).await;
+            let turn_ctx = sessions::TurnContext::for_agent(
+                &self.pool,
+                &dev,
+                if AgentSpawner::runs_on_claude_cli(&dev) { "claude" } else { "agy" },
+            )
+            .await;
+            let turn_id = sessions::start(&self.pool, &session, &story.id, &active_task.id, &dev.id, &ws.worktree_path, &turn_ctx).await;
             let dev_rules = format!(
                 "{}{}",
                 crate::containment::governance::active_prompt_block(&self.pool, &story.project_id, false).await,
@@ -710,7 +716,7 @@ impl RunnerDispatcher {
                 if matches!(execution_res, Ok(ref out) if out.exit_code != 0 && sessions::resume_not_found(&out.stdout, &out.stderr)) {
                     sessions::abandon(&self.pool, sid).await;
                     let fresh = sessions::SessionPlan::New(uuid::Uuid::new_v4().to_string());
-                    sessions::start(&self.pool, &fresh, &story.id, &active_task.id, &dev.id, &ws.worktree_path).await;
+                    let fresh_id = sessions::start(&self.pool, &fresh, &story.id, &active_task.id, &dev.id, &ws.worktree_path, &turn_ctx).await;
                     execution_res = AgentSpawner::dispatch_agent_turn(
                         &dev,
                         &story.title,
@@ -724,17 +730,15 @@ impl RunnerDispatcher {
                         &fresh,
                     )
                     .await;
-                    if let Some(id) = fresh.id() {
-                        let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
-                        sessions::finish(&self.pool, id, code).await;
-                    }
+                    let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
+                    sessions::finish(&self.pool, &fresh_id, code).await;
                 } else {
                     let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
                     sessions::finish(&self.pool, sid, code).await;
                 }
-            } else if let Some(id) = session.id() {
+            } else {
                 let code = execution_res.as_ref().map(|o| o.exit_code).unwrap_or(1);
-                sessions::finish(&self.pool, id, code).await;
+                sessions::finish(&self.pool, &turn_id, code).await;
             }
 
             // Clear active execution state from daemon_state and broadcast SSE
@@ -1148,6 +1152,15 @@ impl RunnerDispatcher {
         tokens_used: i64,
         cost_usd: f64,
     ) -> DispatchResult {
+        // Evidencia para la retrospectiva: origen y causa del rechazo
+        let (source, cause, reason) = if event == "verify_failed" {
+            ("verify", "failing_tests".to_string(), reason.to_string())
+        } else {
+            let (cause, rest) = crate::retro::split_cause(reason);
+            ("qa", cause, rest)
+        };
+        crate::retro::record_rework(&self.pool, &story.id, source, &cause, &reason, Some(actor_id)).await;
+        let reason = reason.as_str();
         let _ = sqlx::query("UPDATE story_git SET qa_rejections = qa_rejections + 1, last_qa_report = ?, updated_at = CURRENT_TIMESTAMP WHERE story_id = ?")
             .bind(report)
             .bind(&story.id)
@@ -1338,7 +1351,13 @@ impl RunnerDispatcher {
             0.0,
         ).await;
 
-        let exec = AgentSpawner::run_agent_prompt_with_budget(qa, &prompt, Some(&ws.worktree_path), "Auditoría QA", rt.agent_timeout_minutes).await;
+        // El turno de QA también queda registrado, con su contexto, para la retrospectiva
+        let on_claude = AgentSpawner::runs_on_claude_cli(qa);
+        let qa_plan = if on_claude { sessions::SessionPlan::New(uuid::Uuid::new_v4().to_string()) } else { sessions::SessionPlan::None };
+        let qa_ctx = sessions::TurnContext::for_agent(&self.pool, qa, if on_claude { "claude" } else { "agy" }).await;
+        let qa_turn = sessions::start(&self.pool, &qa_plan, &story.id, sessions::QA_AUDIT_TASK, &qa.id, &ws.worktree_path, &qa_ctx).await;
+        let exec = AgentSpawner::run_agent_prompt_session(qa, &prompt, Some(&ws.worktree_path), "Auditoría QA", rt.agent_timeout_minutes, &qa_plan).await;
+        sessions::finish(&self.pool, &qa_turn, exec.as_ref().map(|o| o.exit_code).unwrap_or(1)).await;
         let _ = repo::set_daemon_active_task(&self.pool, None, None, None, None).await;
         if let Some(bc) = &self.broadcaster {
             bc.broadcast(AppEvent {
@@ -1802,6 +1821,7 @@ pub async fn reject_review(
     story_id: &str,
     feedback: &str,
     discard: bool,
+    cause: Option<&str>,
 ) -> Result<String, ReviewRejectError> {
     use ReviewRejectError::*;
     let feedback = feedback.trim();
@@ -1863,6 +1883,9 @@ pub async fn reject_review(
         .await
         .map_err(|e| Internal(e.to_string()))?;
     }
+
+    let cause = cause.map(crate::retro::normalize_cause).unwrap_or_else(|| crate::retro::UNCLASSIFIED.to_string());
+    crate::retro::record_rework(pool, story_id, "po", &cause, feedback, Some(&crate::api::auth::actor_id())).await;
 
     let task_id = format!("task-{}", &uuid::Uuid::new_v4().to_string()[..8]);
     let task_title = format!("Corregir hallazgos de revisión humana (#{}): {}", round, truncate_chars(feedback, 300));
@@ -2046,7 +2069,12 @@ pub(crate) fn qa_prompt(qa: &Agent, story: &Story, ws: &StoryGit, diffstat: &str
          5. Responde con un informe breve por criterio y termina con UNA línea exactamente así:\n\
             `VEREDICTO: APROBADA`\n\
             o bien\n\
-            `VEREDICTO: RECHAZADA — <motivo concreto y accionable para el desarrollador>`",
+            `VEREDICTO: RECHAZADA [causa] — <motivo concreto y accionable para el desarrollador>`\n\
+            donde `causa` es la principal de esta lista: {causes}.\n\
+            (ambiguous_criteria: el criterio admite varias lecturas; missing_context: al desarrollador le faltó información del proyecto; \
+            architecture_pattern: no siguió un patrón o convención de la arquitectura; failing_tests: pruebas que fallan o faltan; \
+            invariant_violation: incumple un invariante; regression: rompe algo que funcionaba; incomplete: falta un criterio o una parte; other: ninguna de las anteriores.)",
+        causes = crate::retro::causes_for_prompt(),
         qa = qa.name,
         title = story.title,
         desc = story.description.as_deref().unwrap_or(""),
@@ -2420,6 +2448,9 @@ mod git_flow_dispatch_tests {
         assert_eq!(status, "ready");
         let tasks = repo::list_tasks_for_story(&pool, "s1").await.unwrap();
         assert!(tasks.iter().any(|t| t.title.contains("verificación automática")));
+        let rw: (String, String, Option<String>) =
+            sqlx::query_as("SELECT source, cause, agent_id FROM rework_events WHERE story_id='s1'").fetch_one(&pool).await.unwrap();
+        assert_eq!(rw, ("verify".into(), "failing_tests".into(), Some("agent-backend".into())));
 
         // 2. corregido -> pasa y recuerda el commit verificado
         tokio::fs::write(wt.join("ok.flag"), "1").await.unwrap();
@@ -2456,12 +2487,14 @@ mod git_flow_dispatch_tests {
         let ws = integrate(&disp, &pool, "feature.py", "v1\n").await;
 
         // validaciones
-        assert!(matches!(reject_review(&pool, None, "s1", "  ", false).await, Err(ReviewRejectError::BadRequest(_))));
-        assert!(matches!(reject_review(&pool, None, "nope", "no funciona", false).await, Err(ReviewRejectError::NotFound(_))));
+        assert!(matches!(reject_review(&pool, None, "s1", "  ", false, None).await, Err(ReviewRejectError::BadRequest(_))));
+        assert!(matches!(reject_review(&pool, None, "nope", "no funciona", false, None).await, Err(ReviewRejectError::NotFound(_))));
 
         // 1. rechazo corrigiendo encima: no toca git
-        let msg = reject_review(&pool, None, "s1", "El botón de aceptar no hace nada en iOS", false).await.unwrap();
+        let msg = reject_review(&pool, None, "s1", "El botón de aceptar no hace nada en iOS", false, Some("regresion")).await.unwrap();
         assert!(msg.contains("encima"), "{}", msg);
+        let rw: (String, String, String) = sqlx::query_as("SELECT source, cause, reason FROM rework_events WHERE story_id='s1'").fetch_one(&pool).await.unwrap();
+        assert_eq!(rw, ("po".into(), "regression".into(), "El botón de aceptar no hace nada en iOS".into()));
         let st: (String, String) = sqlx::query_as("SELECT status, tags FROM stories WHERE id='s1'").fetch_one(&pool).await.unwrap();
         assert_eq!(st.0, "ready", "vuelve por ready para respetar WIP");
         assert!(!st.1.contains("architect-approved"), "el sign-off ya no aplica: {}", st.1);
@@ -2472,7 +2505,7 @@ mod git_flow_dispatch_tests {
         let tasks = repo::list_tasks_for_story(&pool, "s1").await.unwrap();
         assert!(tasks.iter().any(|t| t.title.starts_with("Corregir hallazgos de revisión humana (#1)") && t.assigned_agent_id.as_deref() == Some("agent-backend")));
         // solo desde review
-        assert!(matches!(reject_review(&pool, None, "s1", "otra vez", false).await, Err(ReviewRejectError::Conflict(_))));
+        assert!(matches!(reject_review(&pool, None, "s1", "otra vez", false, None).await, Err(ReviewRejectError::Conflict(_))));
         // el dev ve los hallazgos en sus reglas
         assert!(developer_git_rules(&g, "", &RepoRuntime::default()).contains("El botón de aceptar no hace nada"));
         let rt = RepoRuntime {
@@ -2490,7 +2523,7 @@ mod git_flow_dispatch_tests {
         // 2. vuelve a integrarse (corrección) y se rechaza descartando: revert en sprint-4
         let ws2 = integrate(&disp, &pool, "feature.py", "v2\n").await;
         assert_eq!(git(&repo_dir, &["show", "sprint-4:feature.py"]).await, "v2");
-        let msg = reject_review(&pool, None, "s1", "El enfoque está mal, hay que rehacerlo", true).await.unwrap();
+        let msg = reject_review(&pool, None, "s1", "El enfoque está mal, hay que rehacerlo", true, None).await.unwrap();
         assert!(msg.contains("descartó"), "{}", msg);
         let g = disp.load_story_git("s1").await.unwrap();
         assert_eq!(g.state, "reverted");
@@ -2503,7 +2536,7 @@ mod git_flow_dispatch_tests {
 
         // 3. descartar sin nada integrado -> conflicto
         sqlx::query("UPDATE stories SET status='review' WHERE id='s1'").execute(&pool).await.unwrap();
-        assert!(matches!(reject_review(&pool, None, "s1", "nada que revertir", true).await, Err(ReviewRejectError::Conflict(_))));
+        assert!(matches!(reject_review(&pool, None, "s1", "nada que revertir", true, None).await, Err(ReviewRejectError::Conflict(_))));
 
         let _ = tokio::fs::remove_dir_all(&root).await;
     }

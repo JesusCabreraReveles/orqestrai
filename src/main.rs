@@ -15,6 +15,7 @@ pub mod owner;
 pub mod agent_cli;
 pub mod users;
 pub mod notify;
+pub mod retro;
 
 use clap::{Parser, Subcommand};
 use std::net::SocketAddr;

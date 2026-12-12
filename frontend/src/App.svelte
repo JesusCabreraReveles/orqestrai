@@ -33,6 +33,7 @@
   import { loadRework, scheduleReworkRefresh } from './rework.svelte';
   import { loadInbox, listenInbox } from './inbox.svelte';
   import InboxView from './components/views/InboxView.svelte';
+  import RetroView from './components/views/RetroView.svelte';
 
   const SAVED_THEME_KEY = 'orqestrai_theme';
   function readSavedTheme(): string {
@@ -821,6 +822,8 @@
             onTasksUpdated={refreshProjectTasks}
             onNavigate={(view) => (activeView = view)}
           />
+        {:else if activeView === 'retro'}
+          <RetroView projectId={currentProject.id} />
         {:else if activeView === 'inbox'}
           <InboxView
             projectId={currentProject.id}

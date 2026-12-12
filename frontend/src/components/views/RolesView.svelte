@@ -2,6 +2,7 @@
   import { requires } from '../../auth.svelte';
   import { onMount } from 'svelte';
   import type { ProjectRole } from '../../types';
+  import { lineDiff } from '../../lineDiff';
   import {
     Shield,
     Bot,
@@ -15,8 +16,23 @@
     Key,
     Sliders,
     Sparkles,
-    CheckCircle2
+    CheckCircle2,
+    History,
   } from 'lucide-svelte';
+
+  interface RoleVersion {
+    id: string;
+    role_id: string;
+    version: number;
+    name: string;
+    description: string;
+    rules_markdown: string;
+    allowed_tools_json: string;
+    system_prompt_template: string;
+    author_id: string | null;
+    note: string | null;
+    created_at: string;
+  }
 
   interface Props {
     projectId?: string;
@@ -40,6 +56,73 @@
   let editPromptTemplate = $state('');
 
   let activeRole = $derived(roles.find(r => r.id === selectedRoleId));
+
+  // Historial de versiones del rol seleccionado
+  let versions = $state<RoleVersion[]>([]);
+  let showHistory = $state(false);
+  let viewedVersion = $state<number | null>(null);
+  let changeNote = $state('');
+  let isRestoring = $state(false);
+
+  let currentVersion = $derived(versions.length > 0 ? versions[0].version : null);
+  let viewed = $derived(versions.find(v => v.version === viewedVersion) ?? null);
+  let viewedPrev = $derived(viewed ? versions.find(v => v.version === viewed.version - 1) ?? null : null);
+  const FIELDS: { key: keyof RoleVersion; label: string }[] = [
+    { key: 'rules_markdown', label: 'Reglas' },
+    { key: 'allowed_tools_json', label: 'Herramientas MCP' },
+    { key: 'system_prompt_template', label: 'Plantilla de prompt' },
+    { key: 'name', label: 'Nombre' },
+    { key: 'description', label: 'Descripción' },
+  ];
+  let viewedChanges = $derived(
+    viewed
+      ? FIELDS.filter(f => !viewedPrev || viewedPrev[f.key] !== viewed[f.key]).map(f => ({
+          label: f.label,
+          lines: lineDiff(viewedPrev ? String(viewedPrev[f.key]) : '', String(viewed[f.key])),
+        }))
+      : []
+  );
+
+  async function loadVersions(roleId: string) {
+    try {
+      const res = await fetch(`/api/roles/${encodeURIComponent(roleId)}/versions`);
+      if (res.ok) {
+        versions = await res.json();
+        if (viewedVersion !== null && !versions.some(v => v.version === viewedVersion)) viewedVersion = null;
+      }
+    } catch {
+      versions = [];
+    }
+  }
+
+  async function restoreVersion(version: number) {
+    if (!activeRole) return;
+    isRestoring = true;
+    errorMessage = null;
+    try {
+      const res = await fetch(`/api/roles/${encodeURIComponent(activeRole.id)}/versions/${version}/restore`, { method: 'POST' });
+      if (res.ok) {
+        const data: { role: ProjectRole; version: number } = await res.json();
+        roles = roles.map(r => (r.id === data.role.id ? data.role : r));
+        selectRole(data.role);
+        await loadVersions(data.role.id);
+        viewedVersion = data.version;
+        saveSuccess = true;
+        setTimeout(() => (saveSuccess = false), 3000);
+      } else {
+        errorMessage = `No se pudo restaurar: ${await res.text()}`;
+      }
+    } catch {
+      errorMessage = 'Error de conexión al restaurar la versión.';
+    } finally {
+      isRestoring = false;
+    }
+  }
+
+  function fmtDate(s: string): string {
+    const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z');
+    return isNaN(d.getTime()) ? s : d.toLocaleString();
+  }
 
   async function loadRoles() {
     isLoading = true;
@@ -72,6 +155,9 @@
     editPromptTemplate = role.system_prompt_template;
     saveSuccess = false;
     errorMessage = null;
+    changeNote = '';
+    if (viewedVersion !== null && versions[0]?.role_id !== role.id) viewedVersion = null;
+    loadVersions(role.id);
   }
 
   async function saveRole() {
@@ -87,6 +173,7 @@
         rules_markdown: editRules,
         allowed_tools_json: editAllowedTools,
         system_prompt_template: editPromptTemplate,
+        change_note: changeNote.trim() || null,
       };
 
       const res = await fetch(`/api/roles/${activeRole.id}?project_id=${projectId}`, {
@@ -98,6 +185,8 @@
       if (res.ok) {
         const updated: ProjectRole = await res.json();
         roles = roles.map(r => r.id === updated.id ? updated : r);
+        changeNote = '';
+        await loadVersions(updated.id);
         saveSuccess = true;
         setTimeout(() => {
           saveSuccess = false;
@@ -199,8 +288,8 @@
     <!-- Role Detail & Editor Column (Right 8 cols) -->
     <div class="md:col-span-8 flex flex-col space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-sm">
       {#if activeRole}
-        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-          <div>
+        <div class="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3 flex-wrap">
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/10 text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/20 font-bold">
                 {activeRole.id}
@@ -210,8 +299,30 @@
             <p class="text-xs text-[var(--text-muted)] mt-0.5">
               Edita las restricciones de comportamiento, herramientas MCP expuestas y el prompt de alineación Scrum.
             </p>
+            <div class="flex items-center gap-2 mt-2">
+                {#if currentVersion !== null}
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]" title="Versión vigente de las reglas">
+                    v{currentVersion}
+                  </span>
+                {/if}
+                <button
+                  type="button"
+                  onclick={() => (showHistory = !showHistory)}
+                  class="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] cursor-pointer"
+                >
+                  <History size={11} />
+                  Historial ({versions.length})
+                </button>
+            </div>
           </div>
 
+          <div class="flex flex-col items-end gap-2">
+          <input
+            type="text"
+            bind:value={changeNote}
+            placeholder="Motivo del cambio (opcional)"
+            class="w-48 bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-2 text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-cyan)]"
+          />
           <button
             use:requires={'admin'} onclick={saveRole}
             disabled={isSaving}
@@ -225,7 +336,75 @@
               <span>Guardar Gobernanza</span>
             {/if}
           </button>
+          </div>
         </div>
+
+        {#if showHistory}
+          <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 space-y-3">
+            <p class="text-[11px] text-[var(--text-muted)]">
+              Cada cambio a este rol crea una versión. Restaurar una versión anterior también crea una nueva, así el historial nunca se pierde.
+              Los turnos de los agentes guardan con qué versión trabajaron, para la retrospectiva.
+            </p>
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-3">
+              <ul class="lg:col-span-2 space-y-1 max-h-72 overflow-y-auto pr-1">
+                {#each versions as v (v.id)}
+                  <li>
+                    <button
+                      type="button"
+                      onclick={() => (viewedVersion = viewedVersion === v.version ? null : v.version)}
+                      class="w-full text-left px-2.5 py-2 rounded-lg border cursor-pointer {viewedVersion === v.version
+                        ? 'border-[var(--accent-cyan)] bg-[var(--accent-cyan-bg)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)]'}"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-[var(--text-primary)]">
+                          v{v.version}{#if v.version === currentVersion}<span class="ml-1 font-semibold text-[var(--card-id-color)]">· vigente</span>{/if}
+                        </span>
+                        <span class="text-[10px] text-[var(--text-muted)] whitespace-nowrap">{fmtDate(v.created_at)}</span>
+                      </div>
+                      <div class="text-[10px] text-[var(--text-muted)] truncate">
+                        {v.note ?? 'Sin nota'}{#if v.author_id}<span>&nbsp;· {v.author_id}</span>{/if}
+                      </div>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+              <div class="lg:col-span-3 min-w-0">
+                {#if viewed}
+                  <div class="flex items-center justify-between mb-2 gap-2">
+                    <span class="text-[11px] font-bold text-[var(--text-primary)]">
+                      {viewedPrev ? `Cambios de v${viewedPrev.version} a v${viewed.version}` : `Contenido de v${viewed.version}`}
+                    </span>
+                    {#if viewed.version !== currentVersion}
+                      <button
+                        type="button"
+                        use:requires={'admin'}
+                        onclick={() => restoreVersion(viewed!.version)}
+                        disabled={isRestoring}
+                        class="flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded border border-[var(--accent-cyan)]/30 bg-[var(--accent-cyan-bg)] text-[var(--card-id-color)] cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw size={11} />
+                        Restaurar v{viewed.version}
+                      </button>
+                    {/if}
+                  </div>
+                  {#if viewedChanges.length === 0}
+                    <p class="text-[11px] text-[var(--text-muted)]">Sin cambios de contenido respecto a la versión anterior.</p>
+                  {/if}
+                  {#each viewedChanges as ch (ch.label)}
+                    <div class="mb-2">
+                      <div class="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">{ch.label}</div>
+                      <pre class="text-[10.5px] font-mono leading-relaxed rounded border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2 overflow-x-auto max-h-56">{#each ch.lines as l}<div
+                          class={l.kind === 'add' ? 'text-emerald-400 bg-emerald-500/10' : l.kind === 'del' ? 'text-rose-400 bg-rose-500/10 line-through' : 'text-[var(--text-muted)]'}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>{/each}</pre>
+                    </div>
+                  {/each}
+                {:else}
+                  <p class="text-[11px] text-[var(--text-muted)] p-2">Elige una versión para ver qué cambió.</p>
+                {/if}
+              </div>
+            </div>
+          </div>
+        {/if}
 
         <div class="space-y-3.5 flex-1 overflow-y-auto">
           <!-- Role Name & Description -->

@@ -94,13 +94,14 @@ impl ScrumMasterGuard {
 
         // Close sprint in DB
         sqlx::query(
-            "UPDATE sprints SET status = 'completed', velocity_sp = ?, committed_sp = ? WHERE id = ?"
+            "UPDATE sprints SET status = 'completed', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP), velocity_sp = ?, committed_sp = ? WHERE id = ?"
         )
         .bind(velocity)
         .bind(velocity)
         .bind(&sprint.id)
         .execute(pool)
         .await?;
+        crate::retro::report::snapshot(pool, &sprint.id).await;
 
         Ok(Some(velocity))
     }

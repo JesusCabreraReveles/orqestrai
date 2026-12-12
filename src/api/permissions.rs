@@ -44,6 +44,7 @@ const RULES: &[(&str, &str, Role)] = &[
     ("PATCH", "/agents/*/context-imports/*", Role::Admin),
     ("DELETE", "/agents/*/context-imports/*", Role::Admin),
     ("PUT", "/roles/*", Role::Admin),
+    ("POST", "/roles/*/versions/*/restore", Role::Admin),
     ("POST", "/factory/sessions/*/materialize", Role::Admin),
     ("POST", "/daemon/toggle", Role::Admin),
     ("POST", "/daemon/reset_breaker", Role::Admin),
@@ -64,6 +65,7 @@ const RULES: &[(&str, &str, Role)] = &[
     ("POST", "/refinement/sessions/*/drafts/*/reject", Role::ProductOwner),
     ("POST", "/refinement/sessions/*/apply", Role::ProductOwner),
     ("DELETE", "/stories/*", Role::ProductOwner),
+    ("POST", "/stories/*/rework", Role::ProductOwner),
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
